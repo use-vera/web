@@ -27,6 +27,10 @@ export const toneFor = (seed: string): PosterTone => {
   return TONE_ORDER[hash % TONE_ORDER.length];
 };
 
+export const toneForMember = (index: number): PosterTone => {
+  return TONE_ORDER[index % TONE_ORDER.length];
+};
+
 interface EventPosterProps {
   title: string;
   /** Small line at the top, e.g. "SAT 8PM". */
@@ -74,7 +78,11 @@ const EventPoster = ({
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves sized variants.
-        <img src={src} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <img
+          src={src}
+          alt=""
+          className="absolute inset-0 -z-10 h-full w-full object-cover"
+        />
       ) : (
         <>
           <svg
@@ -82,22 +90,44 @@ const EventPoster = ({
             aria-hidden="true"
             className="pointer-events-none absolute -right-[12%] -bottom-[18%] -z-10 h-[90%] opacity-[0.09]"
           >
-            <path d="M28 100 L28 58 A32 32 0 0 1 92 58 L92 100" fill="none" stroke="currentColor" strokeWidth={15} strokeLinecap="round" />
-            <path d="M44 76 L60 56 L76 76" fill="none" stroke="currentColor" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M28 100 L28 58 A32 32 0 0 1 92 58 L92 100"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={15}
+              strokeLinecap="round"
+            />
+            <path
+              d="M44 76 L60 56 L76 76"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={15}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
           <div className="flex h-full flex-col justify-between gap-3 p-[8%]">
-            {tag ? <span className="text-xs font-bold uppercase">{tag}</span> : <span />}
+            {tag ? (
+              <span className="text-xs font-bold uppercase">{tag}</span>
+            ) : (
+              <span />
+            )}
             <span
               aria-hidden="true"
               style={{ lineHeight: 0.9 }}
-              className={cn("line-clamp-4 font-extrabold uppercase tracking-[-0.04em] break-words", titleClassName)}
+              className={cn(
+                "line-clamp-4 font-extrabold uppercase tracking-[-0.04em] break-words",
+                titleClassName,
+              )}
             >
               {title}
             </span>
           </div>
         </>
       )}
-      {badge ? <div className="absolute top-3 right-3 flex gap-2">{badge}</div> : null}
+      {badge ? (
+        <div className="absolute top-3 right-3 flex gap-2">{badge}</div>
+      ) : null}
     </div>
   );
 };

@@ -1,15 +1,12 @@
-import serverHttp from "@/lib/api/server-http";
-import { forwardBackendError } from "@/lib/api/route-helpers";
-import { NextResponse } from "next/server";
+import { proxy } from "@/lib/api/organizer-proxy";
+import { toCategory } from "@/lib/api/v2/events";
+import type { CategoryV2 } from "@/lib/api/v2/types";
+import { NextRequest } from "next/server";
 
-// No auth required. Mirrors app/api/events/route.ts's proxy-to-public
-// pattern, so the logged-out events page can render the category chip row.
-export async function GET() {
-  try {
-    const response = await serverHttp.get("/public/categories");
-
-    return NextResponse.json(response.data);
-  } catch (error) {
-    return forwardBackendError(error);
-  }
+/* No sign-in needed: the signed-out events page draws the category chips. */
+export async function GET(request: NextRequest) {
+  return proxy(request, "get", "/categories", {
+    auth: "none",
+    adapt: ({ items }: { items: CategoryV2[] }) => items.map(toCategory),
+  });
 }

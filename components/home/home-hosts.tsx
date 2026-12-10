@@ -1,12 +1,11 @@
 import { buttonVariants } from "@/components/ui/button";
 import DisplayHeading from "@/components/vera/display-heading";
-import { ROUTES } from "@/lib/utils";
 import Link from "next/link";
 
 const POINTS = [
   { title: "Sell tickets and extras", text: "Tiers, presales, promo codes and add-ons, paid through Paystack." },
   { title: "Run the door", text: "Scan from any phone, even offline, with live counts as people arrive." },
-  { title: "Bring in vendors", text: "Invite food and drink stalls; guests order from their phones." },
+  { title: "Talk to your crowd", text: "Event chat, and announcements to everyone holding a ticket." },
   { title: "Get paid", text: "Payouts to your bank after the event, every naira itemised." },
 ];
 
@@ -19,9 +18,6 @@ const HomeHosts = () => (
         <div className="flex flex-wrap gap-3">
           <Link href="/for-organizers" className={buttonVariants({ variant: "ink", size: "lg" })}>
             Start hosting
-          </Link>
-          <Link href={ROUTES.FOR_VENDORS} className={buttonVariants({ variant: "line", size: "lg" })}>
-            Sell as a vendor
           </Link>
         </div>
       </div>

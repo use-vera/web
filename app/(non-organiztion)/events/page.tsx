@@ -134,7 +134,9 @@ export default function EventsPage() {
     () => eventsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [eventsQuery.data],
   );
-  const total = eventsQuery.data?.pages[0]?.totalItems;
+  /* v2 doesn't count the whole list, so this is what's loaded, with a "+" while there's more. */
+  const total = eventsQuery.data ? events.length : undefined;
+  const more = eventsQuery.hasNextPage ? "+" : "";
 
   const featuredQuery = useFeaturedEvents(6);
   const featured = featuredQuery.data ?? [];
@@ -261,7 +263,7 @@ export default function EventsPage() {
             {countriesQuery.data && countriesQuery.data.length > 1 ? (
               <label className={pill(Boolean(country))}>
                 <Globe aria-hidden="true" className="h-4 w-4" />
-                <span className="sr-only">Country</span>
+                <span className="sr-only">City</span>
                 <select
                   value={country ?? ""}
                   onChange={(event) =>
@@ -269,7 +271,7 @@ export default function EventsPage() {
                   }
                   className="cursor-pointer bg-transparent text-[15px] font-semibold outline-none"
                 >
-                  <option value="">Any country</option>
+                  <option value="">Any city</option>
                   {countriesQuery.data.map((item) => (
                     <option key={item.country} value={item.country}>
                       {item.country}
@@ -406,7 +408,7 @@ export default function EventsPage() {
             </h2>
             {total !== undefined ? (
               <span className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "event" : "events"}
+                {total}{more} {total === 1 && !more ? "event" : "events"}
               </span>
             ) : null}
           </div>

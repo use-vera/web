@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState, ErrorState, FilterPills, Panel, SearchField, TABLE_HEAD } from "@/components/organizer/organizer-primitives";
 import { Pagination } from "@/components/pagination";
 import { TicketStatusBadge } from "@/components/organizer/ticket-status-badge";
@@ -8,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { formatNairaAmount } from "@/lib/format-currency";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
-import { useEventTickets, useRefundTicket } from "@/lib/hooks/use-organizer";
-import { type TicketStatusFilter } from "@/lib/types/organizer";
+import { useEventTickets, usePreviewRefund, useRefundTicket } from "@/lib/hooks/use-organizer";
+import { type PurchaseRefundApi, type TicketStatusFilter } from "@/lib/types/organizer";
 import { cn } from "@/lib/utils";
 import { Download, Loader2, ScanLine, Users } from "lucide-react";
 import Link from "next/link";
@@ -41,6 +42,9 @@ const AttendeesPage = () => {
     limit: PAGE_SIZE,
   });
   const refundMutation = useRefundTicket();
+  const previewRefund = usePreviewRefund();
+  /* v2 refunds a whole purchase, so the organizer sees what that covers first. */
+  const [pendingRefund, setPendingRefund] = useState<(PurchaseRefundApi & { ticketId: string }) | null>(null);
 
   const tickets = ticketsQuery.data?.items ?? [];
   const selected = tickets.find((ticket) => ticket._id === selectedId) ?? null;
@@ -53,16 +57,48 @@ const AttendeesPage = () => {
     }
 
     try {
-      await refundMutation.mutateAsync({ ticketId: selected._id });
-      toast.success(`Refunded ${selected.attendeeName}`);
-      setSelectedId(null);
+      const preview = await previewRefund.mutateAsync(selected._id);
+      setPendingRefund({ ...preview, ticketId: selected._id });
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Couldn't refund that ticket"));
     }
   };
 
+  const confirmRefund = async () => {
+    if (!pendingRefund) {
+      return;
+    }
+
+    try {
+      const done = await refundMutation.mutateAsync({ ticketId: pendingRefund.ticketId });
+      toast.success(
+        `Refunded ${done.buyerName}: ${done.tickets} ${done.tickets === 1 ? "ticket" : "tickets"}, ${formatNairaAmount(done.refundNaira)}`,
+      );
+      setPendingRefund(null);
+      setSelectedId(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't refund that purchase"));
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      <ConfirmDialog
+        open={pendingRefund !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRefund(null);
+        }}
+        title="Refund this purchase?"
+        description={
+          pendingRefund
+            ? `${pendingRefund.buyerName} bought ${pendingRefund.tickets} ${pendingRefund.tickets === 1 ? "ticket" : "tickets"} together, and ${pendingRefund.tickets === 1 ? "it stops" : "all of them stop"} working. ${formatNairaAmount(pendingRefund.refundNaira)} goes back to them${pendingRefund.costNaira > 0 ? `; Paystack keeps ${formatNairaAmount(pendingRefund.costNaira)}, which comes out of your wallet` : ""}. This can't be undone.`
+            : ""
+        }
+        confirmLabel="Refund purchase"
+        cancelLabel="Keep it"
+        loading={refundMutation.isPending}
+        onConfirm={confirmRefund}
+      />
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <SearchField
           value={search}
@@ -275,13 +311,11 @@ const AttendeesPage = () => {
                     size="sm"
                     variant="line"
                     className="h-9 text-[13px]"
-                    disabled={!canRefund || refundMutation.isPending}
-                    loading={refundMutation.isPending}
+                    disabled={!canRefund || previewRefund.isPending}
+                    loading={previewRefund.isPending}
                     onClick={handleRefund}
                   >
-                    {canRefund
-                      ? `Refund ${formatNairaAmount(selected.totalPriceNaira)}`
-                      : "Cannot refund"}
+                    {canRefund ? "Refund purchase" : "Cannot refund"}
                   </Button>
                 </div>
               ) : (

@@ -1,38 +1,30 @@
-import axios from "axios";
-import serverHttp from "@/lib/api/server-http";
+import { backendData, getUsableSession } from "@/lib/api/backend";
+import { ok } from "@/lib/api/route-helpers";
+import { toAuthUser, type UserV2 } from "@/lib/api/v2/user";
 import { clearSession, getSession } from "@/lib/session";
-import { NextResponse } from "next/server";
+import axios from "axios";
+
+const signedOut = () => ok({ user: null }, "No active session");
 
 export async function GET() {
-  const session = await getSession();
+  if (!(await getSession())) {
+    return signedOut();
+  }
 
-  if (!session) {
-    return NextResponse.json({
-      success: true,
-      message: "No active session",
-      data: { user: null },
-    });
+  /* v2 has ended this session (signed out elsewhere, or expired): drop the
+     dead cookie so the page stops sending it. */
+  if (!(await getUsableSession())) {
+    await clearSession();
+    return signedOut();
   }
 
   try {
-    const response = await serverHttp.get("/auth/me", {
-      headers: { Authorization: `Bearer ${session.token}` },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Session fetched",
-      data: { user: response.data.data.user },
-    });
+    const { user } = await backendData<{ user: UserV2 }>("get", "/me");
+    return ok({ user: toAuthUser(user) }, "Session fetched");
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       await clearSession();
     }
-
-    return NextResponse.json({
-      success: true,
-      message: "No active session",
-      data: { user: null },
-    });
+    return signedOut();
   }
 }

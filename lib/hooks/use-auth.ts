@@ -1,4 +1,3 @@
-import { disconnectRealtimeSocket } from "@/lib/realtime/socket-client";
 import { authService } from "@/lib/services/auth.service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -11,13 +10,20 @@ export const useSession = () =>
     staleTime: 60 * 1000,
   });
 
-export const useLogin = () => {
+export const useRequestCode = () =>
+  useMutation({
+    mutationFn: authService.requestCode,
+  });
+
+export const useVerifyCode = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: authService.login,
-    onSuccess: (data) => {
-      queryClient.setQueryData(SESSION_KEY, data);
+    mutationFn: authService.verifyCode,
+    onSuccess: (result) => {
+      if (result.status === "signed_in") {
+        queryClient.setQueryData(SESSION_KEY, { user: result.user });
+      }
     },
   });
 };
@@ -39,9 +45,8 @@ export const useLogout = () => {
   return useMutation({
     mutationFn: authService.logout,
     onSuccess: () => {
-      /* The socket outlives the session cookie otherwise, and keeps the
-         signed-out user's own room open. */
-      disconnectRealtimeSocket();
+      /* Everything cached belonged to the signed-out person. */
+      queryClient.clear();
       queryClient.setQueryData(SESSION_KEY, { user: null });
     },
   });

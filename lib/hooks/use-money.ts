@@ -34,11 +34,14 @@ export const usePreviewPayoutAccount = () =>
       moneyService.previewPayoutAccount(payload),
   });
 
+export const useRequestPayoutAccountCode = () =>
+  useMutation({ mutationFn: moneyService.requestPayoutAccountCode });
+
 export const useSavePayoutAccount = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: { bankCode: string; accountNumber: string }) =>
+    mutationFn: (payload: { bankCode: string; accountNumber: string; code: string }) =>
       moneyService.savePayoutAccount(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["wallet"] });
@@ -50,8 +53,8 @@ export const useRequestWithdrawal = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (amountKobo: number) =>
-      moneyService.requestWithdrawal(amountKobo),
+    mutationFn: ({ amountKobo, idempotencyKey }: { amountKobo: number; idempotencyKey: string }) =>
+      moneyService.requestWithdrawal(amountKobo, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["wallet"] });
     },
@@ -63,41 +66,6 @@ export const useWithdrawals = (page = 1) =>
     queryKey: ["wallet", "withdrawals", page],
     queryFn: () => moneyService.listWithdrawals({ page, limit: 10 }),
   });
-
-export const useSubscription = () =>
-  useQuery({
-    queryKey: ["subscription"],
-    queryFn: moneyService.getSubscription,
-  });
-
-export const useInitializePremium = () =>
-  useMutation({
-    mutationFn: (callbackUrl?: string) =>
-      moneyService.initializePremium(callbackUrl),
-  });
-
-export const useVerifyPremium = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (payload: { reference?: string; paymentAttemptId?: string }) =>
-      moneyService.verifyPremium(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subscription"] });
-    },
-  });
-};
-
-export const useRestorePremium = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: () => moneyService.restorePremium(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subscription"] });
-    },
-  });
-};
 
 export const usePaymentAttempts = (page = 1, kind = "all") =>
   useQuery({

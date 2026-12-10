@@ -19,14 +19,12 @@ import { useState } from "react";
 const KIND_LABELS: Record<PaymentAttemptKind, string> = {
   ticket_purchase: "Ticket purchase",
   ticket_resale_purchase: "Resale purchase",
-  premium_subscription: "Subscription",
 };
 
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "ticket_purchase", label: "Tickets" },
   { value: "ticket_resale_purchase", label: "Resale" },
-  { value: "premium_subscription", label: "Premium" },
 ];
 
 const StatusBadge = ({ status }: { status: PaymentAttemptStatus }) => {
@@ -55,10 +53,6 @@ const StatusBadge = ({ status }: { status: PaymentAttemptStatus }) => {
 };
 
 const whatOf = (attempt: PaymentAttemptApi) => {
-  if (attempt.kind === "premium_subscription") {
-    return "Vera Premium";
-  }
-
   return attempt.eventId && typeof attempt.eventId !== "string"
     ? attempt.eventId.name
     : "Event";
@@ -111,7 +105,7 @@ const PaymentsPage = () => {
             <EmptyState
               icon={<CreditCard className="h-6 w-6" />}
               title="No payments yet."
-              description="Tickets you buy and subscriptions you start will show up here."
+              description="Tickets you buy will show up here."
             />
           ) : (
             <>

@@ -2,7 +2,7 @@
 
 import Reveal from "@/components/motion/reveal";
 import DisplayHeading, { Eyebrow } from "@/components/vera/display-heading";
-import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
+import { POSTER_TONES, toneForMember } from "@/components/vera/event-poster";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { TEAM_MEMBERS, type TeamMember } from "@/lib/team-members";
 import { cn } from "@/lib/utils";
@@ -25,8 +25,7 @@ const getInitials = (name: string) => {
 
 const MemberPortrait = ({ member, size }: MemberPortraitProps) => {
   const dimensions = size === "card" ? "aspect-[4/4.4] w-full" : "h-88 w-80";
-  /* No photo yet: initials on a poster colour, the same as an event without artwork. */
-  const tone = POSTER_TONES[toneFor(member.name)];
+  const tone = POSTER_TONES[toneForMember(TEAM_MEMBERS.indexOf(member))];
 
   return (
     <div
@@ -34,7 +33,11 @@ const MemberPortrait = ({ member, size }: MemberPortraitProps) => {
         "relative shrink-0 overflow-hidden rounded-[28px]",
         dimensions,
       )}
-      style={member.imageUrl ? undefined : { backgroundColor: tone.bg, color: tone.fg }}
+      style={
+        member.imageUrl
+          ? undefined
+          : { backgroundColor: tone.bg, color: tone.fg }
+      }
     >
       {member.imageUrl ? (
         <Image
@@ -65,7 +68,11 @@ const TeamSection = () => {
     <section className="mx-auto flex max-w-[1240px] flex-col gap-4 px-[clamp(16px,4vw,40px)] py-[clamp(48px,7vw,96px)]">
       <div className="flex flex-col gap-5">
         <Eyebrow>The team</Eyebrow>
-        <DisplayHeading lead="built by people who" accent="go out too." breakBeforeAccent />
+        <DisplayHeading
+          lead="built by people who"
+          accent="go out too."
+          breakBeforeAccent
+        />
       </div>
 
       <div className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-10">

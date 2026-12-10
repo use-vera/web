@@ -1,42 +1,25 @@
+import { currentUserId } from "@/lib/api/backend";
 import { forwardBackendError, unauthorizedResponse } from "@/lib/api/route-helpers";
-import serverHttp from "@/lib/api/server-http";
-import { getSession } from "@/lib/session";
-import { NextRequest, NextResponse } from "next/server";
+import { fetchExportCsv, toExportFile } from "@/lib/api/v2/exports";
+import { NextRequest } from "next/server";
 
-/**
- * Unlike every other organizer route this one streams a file rather than the
- * JSON envelope, so it can't go through the shared proxy. It forwards the
- * body bytes plus the content-type and filename the backend set.
- */
+/** The CSV itself, as an attachment. */
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ eventId: string; exportId: string }> },
 ) {
-  const session = await getSession();
-
-  if (!session) {
-    return unauthorizedResponse();
-  }
-
   const { eventId, exportId } = await params;
+  const userId = await currentUserId();
+  if (!userId) return unauthorizedResponse();
+  const file = toExportFile(exportId);
 
   try {
-    const response = await serverHttp.get(
-      `/events/${eventId}/exports/${exportId}/download`,
-      {
-        headers: { Authorization: `Bearer ${session.token}` },
-        responseType: "arraybuffer",
-      },
-    );
-
-    return new NextResponse(response.data as ArrayBuffer, {
-      status: 200,
+    const text = await fetchExportCsv(eventId, file, userId);
+    return new Response(text, {
       headers: {
-        "Content-Type":
-          (response.headers["content-type"] as string) ?? "application/octet-stream",
-        "Content-Disposition":
-          (response.headers["content-disposition"] as string) ??
-          `attachment; filename="export-${exportId}.csv"`,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="vera-${file}-${eventId.slice(0, 8)}.csv"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

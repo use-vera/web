@@ -43,10 +43,10 @@ export const useInfiniteEvents = (query?: Omit<EventListQuery, "page">) => {
   return useInfiniteQuery({
     queryKey: ["events", "list", "infinite", normalized],
     queryFn: ({ pageParam }) =>
-      eventService.listEvents({ ...normalized, page: pageParam }),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) =>
-      lastPage.hasNextPage ? lastPage.page + 1 : undefined,
+      eventService.listEvents({ ...normalized, cursor: pageParam }),
+    /* v2 pages by cursor: each page hands over the next one's. */
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 };
 

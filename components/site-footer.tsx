@@ -20,8 +20,6 @@ const footerColumns = [
     title: "Sell on Vera",
     links: [
       { href: "/for-organizers", label: "For Organizers" },
-      { href: "/for-vendors", label: "For Vendors" },
-      { href: "/developers/docs", label: "Developers" },
     ],
   },
   {

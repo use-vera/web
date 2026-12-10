@@ -1,15 +1,14 @@
-import serverHttp from "@/lib/api/server-http";
-import { forwardBackendError } from "@/lib/api/route-helpers";
-import { NextResponse } from "next/server";
+import { proxy } from "@/lib/api/organizer-proxy";
+import type { EventCountryApi } from "@/lib/types/event";
+import { NextRequest } from "next/server";
 
-// No auth required. Mirrors app/api/categories/route.ts's proxy-to-public
-// pattern, so the logged-out events page can render the location filter.
-export async function GET() {
-  try {
-    const response = await serverHttp.get("/public/events/countries");
-
-    return NextResponse.json(response.data);
-  } catch (error) {
-    return forwardBackendError(error);
-  }
+/* The events page's location filter. v2 filters by city, so the cities with
+   events stand in for the old country list (the page passes one back as
+   "country", which the events route sends to v2 as city). */
+export async function GET(request: NextRequest) {
+  return proxy(request, "get", "/discover/cities", {
+    auth: "none",
+    adapt: ({ items }: { items: { city: string; events: number }[] }): EventCountryApi[] =>
+      items.map((item) => ({ country: item.city, count: item.events })),
+  });
 }

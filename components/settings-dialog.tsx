@@ -2,7 +2,6 @@
 
 import { MenuLabel, MenuTile } from "@/components/header-menu";
 import { OrganizerField, OrganizerTextarea } from "@/components/organizer/organizer-field";
-import { SELECT_FIELD } from "@/components/organizer/organizer-primitives";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Button from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -10,43 +9,35 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { POSTER_TONES, type PosterTone } from "@/components/vera/event-poster";
 import { getApiErrorMessage } from "@/lib/api/error-message";
 import { useUploadImage } from "@/lib/hooks/use-organizer";
-import { useChangePassword, useProfile, useUpdateProfile } from "@/lib/hooks/use-profile";
-import { NIGERIAN_STATES } from "@/lib/nigerian-states";
+import { useProfile, useUpdateProfile } from "@/lib/hooks/use-profile";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
-  ArrowUpRight,
-  BookOpen,
   Camera,
-  ChevronDown,
   ChevronRight,
-  Key,
   Loader2,
-  Lock,
-  TerminalSquare,
   UserCog,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-type Section = "profile" | "password" | "developer";
+/* The web password and the developer portal went with v2 (decision 7, and
+   the developer API is not built), so only the profile is left. */
+type Section = "profile";
 
 interface ProfileForm {
   fullName: string;
   title: string;
   bio: string;
   phoneNumber: string;
-  state: string;
+  city: string;
   avatarUrl: string;
 }
 
 const SECTIONS: { id: Section; title: string; description: string; icon: LucideIcon; tone: PosterTone; lead: string; accent: string }[] = [
   { id: "profile", title: "Profile", description: "Name, photo, how people see you", icon: UserCog, tone: "green", lead: "your", accent: "profile." },
-  { id: "password", title: "Password", description: "Change how you sign in", icon: Lock, tone: "yellow", lead: "your", accent: "password." },
-  { id: "developer", title: "Developer portal", description: "API keys, docs and the sandbox", icon: TerminalSquare, tone: "blue", lead: "build on", accent: "vera." },
 ];
 
 const FieldLabel = ({ children, hint }: { children: ReactNode; hint?: string }) => (
@@ -54,19 +45,6 @@ const FieldLabel = ({ children, hint }: { children: ReactNode; hint?: string }) 
     <span className="block text-sm font-bold">{children}</span>
     {hint ? <span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span> : null}
   </span>
-);
-
-/** A link out of the dialog, drawn like a header menu row. */
-const LinkRow = ({ icon, tone, title, description, onClick }: { icon: LucideIcon; tone: PosterTone; title: string; description: string; onClick: () => void }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="flex w-full cursor-pointer items-center gap-3.5 rounded-[22px] border-[1.5px] border-border p-3 text-left transition-colors hover:border-foreground focus-visible:border-foreground focus-visible:outline-none"
-  >
-    <MenuTile icon={icon} tone={tone} />
-    <MenuLabel title={title} description={description} />
-    <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
-  </button>
 );
 
 const AvatarUpload = ({
@@ -154,19 +132,16 @@ const AvatarUpload = ({
  * opens over it with a back button.
  */
 export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => {
-  const router = useRouter();
   const [section, setSection] = useState<Section>("profile");
   /* Phones only: whether a section is open over the list. Wider screens always show both. */
   const [detailOpen, setDetailOpen] = useState(false);
   const profileQuery = useProfile();
   const updateProfile = useUpdateProfile();
-  const changePassword = useChangePassword();
 
   /* The form is derived, not synced: saved values come from the query and
      edits layer on top. Untouched fields therefore pick up a refetch, and no
      effect has to copy server state into local state. */
   const [edits, setEdits] = useState<Partial<ProfileForm>>({});
-  const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "" });
 
   const profile = profileQuery.data;
 
@@ -175,7 +150,7 @@ export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenCh
     title: edits.title ?? profile?.title ?? "",
     bio: edits.bio ?? profile?.bio ?? "",
     phoneNumber: edits.phoneNumber ?? profile?.phoneNumber ?? "",
-    state: edits.state ?? profile?.state ?? "",
+    city: edits.city ?? profile?.city ?? "",
     avatarUrl: edits.avatarUrl ?? profile?.avatarUrl ?? "",
   };
 
@@ -186,7 +161,6 @@ export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenCh
     if (!next) {
       setSection("profile");
       setDetailOpen(false);
-      setPasswords({ currentPassword: "", newPassword: "" });
     }
 
     onOpenChange(next);
@@ -197,40 +171,21 @@ export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenCh
     setDetailOpen(true);
   };
 
-  const go = (href: string) => {
-    handleOpenChange(false);
-    router.push(href);
-  };
-
   const saveProfile = async () => {
     try {
       await updateProfile.mutateAsync({
         fullName: form.fullName.trim(),
-        title: form.title.trim() || undefined,
-        bio: form.bio.trim() || undefined,
-        phoneNumber: form.phoneNumber.trim() || undefined,
-        state: form.state.trim() || undefined,
+        title: form.title.trim(),
+        bio: form.bio.trim(),
+        /* v2 removes the number when it's sent empty. */
+        phoneNumber: form.phoneNumber.trim(),
+        city: form.city.trim(),
         avatarUrl: form.avatarUrl || undefined,
       });
       setEdits({});
       toast.success("Profile saved");
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Couldn't save your profile"));
-    }
-  };
-
-  const savePassword = async () => {
-    if (passwords.newPassword.length < 8) {
-      toast.error("New passwords need at least 8 characters");
-      return;
-    }
-
-    try {
-      await changePassword.mutateAsync(passwords);
-      toast.success("Password changed");
-      setPasswords({ currentPassword: "", newPassword: "" });
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't change your password"));
     }
   };
 
@@ -351,56 +306,14 @@ export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenCh
                       />
                     </label>
                     <label className="block">
-                      <FieldLabel>State</FieldLabel>
-                      <span className="relative block">
-                        <select value={form.state} onChange={(input) => setForm({ state: input.target.value })} className={SELECT_FIELD}>
-                          <option value="">Select…</option>
-                          {NIGERIAN_STATES.map((state) => (
-                            <option key={state} value={state}>
-                              {state}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      </span>
+                      <FieldLabel>City</FieldLabel>
+                      <OrganizerField value={form.city} onChange={(input) => setForm({ city: input.target.value })} placeholder="Lagos" maxLength={80} autoComplete="address-level2" />
                     </label>
                   </div>
                 </div>
               )
             ) : null}
 
-            {section === "password" ? (
-              <div className="flex max-w-md flex-col gap-5">
-                <p className="text-[15px] text-muted-foreground">You&apos;ll stay signed in here. Other devices keep working until their session ends.</p>
-                <label className="block">
-                  <FieldLabel>Current password</FieldLabel>
-                  <OrganizerField
-                    type="password"
-                    value={passwords.currentPassword}
-                    autoComplete="current-password"
-                    onChange={(input) => setPasswords((value) => ({ ...value, currentPassword: input.target.value }))}
-                  />
-                </label>
-                <label className="block">
-                  <FieldLabel hint="At least 8 characters.">New password</FieldLabel>
-                  <OrganizerField
-                    type="password"
-                    value={passwords.newPassword}
-                    autoComplete="new-password"
-                    onChange={(input) => setPasswords((value) => ({ ...value, newPassword: input.target.value }))}
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            {section === "developer" ? (
-              <div className="flex flex-col gap-2.5">
-                <p className="mb-2 text-[15px] text-muted-foreground">Pull your events, tickets and sales into your own tools.</p>
-                <LinkRow icon={Key} tone="yellow" title="API keys" description="Create, reveal and revoke keys" onClick={() => go("/developers/keys")} />
-                <LinkRow icon={BookOpen} tone="pink" title="Documentation" description="Every endpoint, with examples" onClick={() => go("/developers/docs")} />
-                <LinkRow icon={TerminalSquare} tone="blue" title="Sandbox" description="Try a request without writing code" onClick={() => go("/developers/sandbox")} />
-              </div>
-            ) : null}
           </div>
 
           {section === "profile" && !profileQuery.isLoading ? (
@@ -416,13 +329,6 @@ export const SettingsDialog = ({ open, onOpenChange }: { open: boolean; onOpenCh
             </footer>
           ) : null}
 
-          {section === "password" ? (
-            <footer className="flex items-center justify-end border-t-[1.5px] border-border px-5 py-4 sm:px-7">
-              <Button variant="ink" loading={changePassword.isPending} disabled={!passwords.currentPassword || passwords.newPassword.length < 8} onClick={savePassword}>
-                Change password
-              </Button>
-            </footer>
-          ) : null}
         </div>
       </DialogContent>
     </Dialog>

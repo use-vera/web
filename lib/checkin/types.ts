@@ -6,6 +6,9 @@ export interface RosterEntry {
   seats: number;
   /** Set when the ticket was already used before this roster was fetched. */
   usedAt: string | null;
+  /** A scanned barcode's entry points at its ticket's code entry, so either
+      way in is one admission. */
+  alias?: string;
 }
 
 export interface RosterResponse {

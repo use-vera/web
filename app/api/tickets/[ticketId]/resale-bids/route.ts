@@ -1,18 +1,33 @@
+import { backendData } from "@/lib/api/backend";
 import { proxy, readBody } from "@/lib/api/organizer-proxy";
+import { forwardBackendError, ok } from "@/lib/api/route-helpers";
+import { toKobo } from "@/lib/api/v2/events";
+import { onePage } from "@/lib/api/v2/paginate";
+import { toResaleBids } from "@/lib/api/v2/resale";
+import type { ResaleOptionsV2, WalletDateV2 } from "@/lib/api/v2/types";
 import { NextRequest } from "next/server";
 
 type Params = { params: Promise<{ ticketId: string }> };
 
-export async function GET(request: NextRequest, { params }: Params) {
+/** The holder's offers. ticketId is their ticket. */
+export async function GET(_request: NextRequest, { params }: Params) {
   const { ticketId } = await params;
-  return proxy(request, "get", `/events/tickets/${ticketId}/resale-bids`, {
-    forwardQuery: true,
-  });
+  try {
+    const [options, ticket] = await Promise.all([
+      backendData<ResaleOptionsV2>("get", `/tickets/${encodeURIComponent(ticketId)}/resale`),
+      backendData<WalletDateV2>("get", `/tickets/${encodeURIComponent(ticketId)}`),
+    ]);
+    return ok(onePage(toResaleBids(ticketId, ticket.eventId, options)));
+  } catch (error) {
+    return forwardBackendError(error);
+  }
 }
 
+/** A buyer's offer. From the marketplace, so ticketId is the listing's id. */
 export async function POST(request: NextRequest, { params }: Params) {
-  const { ticketId } = await params;
-  return proxy(request, "post", `/events/tickets/${ticketId}/resale-bids`, {
-    body: await readBody(request),
+  const { ticketId: listingId } = await params;
+  const body = (await readBody(request)) as { amountNaira?: number };
+  return proxy(request, "post", `/resale/${encodeURIComponent(listingId)}/bids`, {
+    body: { amountKobo: toKobo(Number(body.amountNaira) || 0) },
   });
 }

@@ -158,7 +158,7 @@ const MobileNav = ({ inverted = false }: MobileNavProps) => {
                       </Avatar>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[15px] font-bold">{user.fullName}</span>
-                        <span className="text-[13px] font-semibold opacity-75">Tickets, payments and premium</span>
+                        <span className="text-[13px] font-semibold opacity-75">Tickets and payments</span>
                       </span>
                       <Ticket className="h-5 w-5 shrink-0" />
                     </Link>

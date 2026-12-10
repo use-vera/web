@@ -1,6 +1,6 @@
 import { PageBlocks } from "@/components/page-blocks/blocks";
 import { resolveTheme } from "@/components/page-blocks/theme";
-import serverHttp from "@/lib/api/server-http";
+import { fetchPublicPage } from "@/lib/api/v2/public-page";
 import { type PublicEventPage } from "@/lib/types/event-page";
 import { type Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -18,9 +18,7 @@ import { notFound, permanentRedirect } from "next/navigation";
  */
 const fetchPage = async (slug: string): Promise<PublicEventPage | null> => {
   try {
-    const response = await serverHttp.get(`/public/events/pages/${slug}`);
-
-    return response.data.data as PublicEventPage;
+    return await fetchPublicPage(slug);
   } catch {
     return null;
   }

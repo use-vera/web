@@ -28,11 +28,6 @@ export type WalletTransactionType =
   | "ticket_sale"
   | "add_on_sale"
   | "ticket_upgrade"
-  /* Vendor money moves through the same wallet: a vendor's share of an order
-     they handed over, an organizer's cut of it, and stall fees. */
-  | "vendor_order_sale"
-  | "vendor_revenue_share"
-  | "vendor_stall_fee"
   | "platform_fee"
   | "refund"
   | "chargeback"
@@ -89,16 +84,6 @@ export interface WithdrawalApi {
   createdAt: string;
 }
 
-/* --- subscription --- */
-
-export interface SubscriptionStateApi {
-  subscriptionTier: "free" | "premium";
-  subscriptionStatus: "inactive" | "active" | "expired";
-  premiumActivatedAt?: string | null;
-  premiumExpiresAt?: string | null;
-  premiumPriceNaira: number;
-}
-
 export interface CheckoutSessionResponse {
   requiresPayment: boolean;
   payment: {
@@ -107,19 +92,15 @@ export interface CheckoutSessionResponse {
     accessCode?: string;
   } | null;
   paymentAttemptId: string | null;
-  kind: "ticket_purchase" | "ticket_resale_purchase" | "premium_subscription";
+  kind: "ticket_purchase" | "ticket_resale_purchase";
 }
 
-export interface PremiumCheckoutResponse extends CheckoutSessionResponse {
-  subscription: SubscriptionStateApi;
-}
 
 /* --- payment attempts --- */
 
 export type PaymentAttemptKind =
   | "ticket_purchase"
-  | "ticket_resale_purchase"
-  | "premium_subscription";
+  | "ticket_resale_purchase";
 
 export type PaymentAttemptStatus =
   | "initialized"

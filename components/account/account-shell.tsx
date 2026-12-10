@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import DisplayHeading from "@/components/vera/display-heading";
 import { useSession } from "@/lib/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { CreditCard, Settings, Sparkles, Ticket, type LucideIcon } from "lucide-react";
+import { CreditCard, Settings, Ticket, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -24,7 +24,6 @@ interface AccountTab {
 const TABS: AccountTab[] = [
   { href: "/account/tickets", label: "Tickets", icon: Ticket },
   { href: "/account/payments", label: "Payments", icon: CreditCard },
-  { href: "/account/premium", label: "Premium", icon: Sparkles },
 ];
 
 const CONTAINER = "mx-auto w-full max-w-[1240px] px-[clamp(16px,4vw,40px)]";

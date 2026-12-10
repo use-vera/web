@@ -1,6 +1,7 @@
 "use client";
 
 import { OrganizerField } from "@/components/organizer/organizer-field";
+import OtpInput from "@/components/ui/otp-input";
 import {
   DESK,
   Eyebrow,
@@ -20,6 +21,7 @@ import {
   usePayoutAccount,
   usePreviewPayoutAccount,
   useRequestWithdrawal,
+  useRequestPayoutAccountCode,
   useSavePayoutAccount,
   useWallet,
   useWithdrawals,
@@ -30,6 +32,9 @@ import { Check, ChevronDown, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+
+const newWithdrawalKey = () =>
+  `wd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 const CHIP =
   "flex h-10 items-center rounded-full border-[1.5px] border-border px-4 text-sm font-semibold transition-colors hover:border-foreground";
@@ -44,12 +49,18 @@ const WithdrawPage = () => {
 
   const preview = usePreviewPayoutAccount();
   const saveAccount = useSavePayoutAccount();
+  const requestCode = useRequestPayoutAccountCode();
   const withdraw = useRequestWithdrawal();
 
   const [amount, setAmount] = useState("");
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [showAccountForm, setShowAccountForm] = useState(false);
+  /* v2 saves a payout account only with a code emailed to the account's owner. */
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
+  /* One key per withdrawal attempt: a retry of the same tap can't send twice. */
+  const [withdrawalKey, setWithdrawalKey] = useState(newWithdrawalKey);
 
   const wallet = walletQuery.data;
   const account = accountQuery.data;
@@ -77,11 +88,23 @@ const WithdrawPage = () => {
     }
   };
 
+  const sendCode = async () => {
+    try {
+      await requestCode.mutateAsync();
+      setCodeSent(true);
+      toast.success("We emailed you a code to confirm it's you");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't send a code. Try again."));
+    }
+  };
+
   const confirmAccount = async () => {
     try {
-      await saveAccount.mutateAsync({ bankCode, accountNumber });
+      await saveAccount.mutateAsync({ bankCode, accountNumber, code });
       toast.success("Payout account saved");
       setShowAccountForm(false);
+      setCodeSent(false);
+      setCode("");
       preview.reset();
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Couldn't save that account"));
@@ -90,7 +113,8 @@ const WithdrawPage = () => {
 
   const submit = async () => {
     try {
-      await withdraw.mutateAsync(nairaToKobo(amountNaira));
+      await withdraw.mutateAsync({ amountKobo: nairaToKobo(amountNaira), idempotencyKey: withdrawalKey });
+      setWithdrawalKey(newWithdrawalKey());
       toast.success(`${formatNairaAmount(amountNaira)} on its way`);
       router.push("/organizer/payouts");
     } catch (error) {
@@ -238,6 +262,8 @@ const WithdrawPage = () => {
                         onChange={(input) => {
                           setBankCode(input.target.value);
                           preview.reset();
+                        setCodeSent(false);
+                          setCodeSent(false);
                         }}
                         className={SELECT_FIELD}
                       >
@@ -264,6 +290,7 @@ const WithdrawPage = () => {
                           input.target.value.replace(/[^0-9]/g, ""),
                         );
                         preview.reset();
+                        setCodeSent(false);
                       }}
                     />
                   </label>
@@ -282,17 +309,39 @@ const WithdrawPage = () => {
                         {preview.data.bankName}
                       </div>
                     </div>
+                    {codeSent ? null : (
+                      <Button
+                        variant="ink"
+                        size="sm"
+                        className="h-9 shrink-0 text-xs"
+                        loading={requestCode.isPending}
+                        onClick={sendCode}
+                      >
+                        Use this account
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
+
+                {preview.data && codeSent ? (
+                  <div className="mt-3.5 flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1">
+                      <span className="mb-2 block text-sm font-bold">Code from your email</span>
+                      <OtpInput label="Code from your email" value={code} onChange={setCode} autoFocus />
+                    </div>
                     <Button
                       variant="ink"
-                      size="sm"
-                      className="h-9 shrink-0 text-xs"
+                      className="h-12 shrink-0"
                       loading={saveAccount.isPending}
+                      disabled={code.length !== 6}
                       onClick={confirmAccount}
                     >
-                      Use this account
+                      Save account
                     </Button>
                   </div>
-                ) : (
+                ) : null}
+
+                {preview.data ? null : (
                   <Button
                     size="sm"
                     variant="line"

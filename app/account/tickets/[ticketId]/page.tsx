@@ -586,7 +586,8 @@ const TicketDetailPage = () => {
 
                 void verify
                   .mutateAsync({
-                    ticketId,
+                    /* v2 verifies the upgrade's order, not the ticket. */
+                    ticketId: result.ticket._id,
                     reference: result.payment?.reference,
                   })
                   .then(() => ticketsQuery.refetch())

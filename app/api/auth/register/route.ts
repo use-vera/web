@@ -1,26 +1,50 @@
-import serverHttp from "@/lib/api/server-http";
-import { forwardBackendError } from "@/lib/api/route-helpers";
-import { setSession } from "@/lib/session";
-import { NextResponse } from "next/server";
+import { backendData } from "@/lib/api/backend";
+import { forwardBackendError, ok } from "@/lib/api/route-helpers";
+import { webDevice } from "@/lib/api/v2/device";
+import { toAuthUser, type UserV2 } from "@/lib/api/v2/user";
+import {
+  clearSignupToken,
+  getSignupToken,
+  setSession,
+  toSession,
+  type SessionTokensV2,
+} from "@/lib/session";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(request: Request) {
-  const body = await request.json();
+/** Finishes a new account: the email was proven by the code, this adds the name. */
+export async function POST(request: NextRequest) {
+  const body = (await request.json().catch(() => ({}))) as { fullName?: unknown };
+  const signupToken = await getSignupToken();
+
+  if (!signupToken) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Your code has expired. Ask for a new one.",
+        code: "SIGNUP_TOKEN_INVALID",
+        details: null,
+      },
+      { status: 401 },
+    );
+  }
 
   try {
-    const response = await serverHttp.post("/auth/register", {
-      fullName: body.fullName,
-      email: body.email,
-      password: body.password,
-    });
+    const result = await backendData<{ session: SessionTokensV2; user: UserV2 }>(
+      "post",
+      "/auth/signup",
+      {
+        auth: "none",
+        body: {
+          signupToken,
+          fullName: typeof body.fullName === "string" ? body.fullName.trim() : "",
+          device: webDevice(request),
+        },
+      },
+    );
 
-    const { user, token, refreshToken } = response.data.data;
-    await setSession({ token, refreshToken });
-
-    return NextResponse.json({
-      success: true,
-      message: "Registration successful",
-      data: { user },
-    });
+    await clearSignupToken();
+    await setSession(toSession(result.session));
+    return ok({ user: toAuthUser(result.user) }, "Account created");
   } catch (error) {
     return forwardBackendError(error);
   }

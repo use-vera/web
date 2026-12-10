@@ -116,12 +116,17 @@ export const useOrganizerSales = (query?: EventTicketsQuery) => {
   });
 };
 
+export const usePreviewRefund = () =>
+  useMutation({
+    mutationFn: (ticketId: string) => organizerService.previewRefund(ticketId),
+  });
+
 export const useRefundTicket = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ ticketId, reason }: { ticketId: string; reason?: string }) =>
-      organizerService.refundTicket(ticketId, reason),
+    mutationFn: ({ ticketId }: { ticketId: string }) =>
+      organizerService.refundTicket(ticketId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["organizer", "tickets"] });
     },

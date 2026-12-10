@@ -45,8 +45,12 @@ export const decideScan = async (
     };
   }
 
-  const hash = await hashTicketCode(meta.rosterKey, scanned.ticketCode);
-  const entry = await doorDb.getRosterEntry(hash);
+  const scannedHash = await hashTicketCode(meta.rosterKey, scanned.ticketCode);
+  const found = await doorDb.getRosterEntry(scannedHash);
+  /* A barcode's entry points at its ticket's code entry: admissions are kept
+     under that one, so scanning and typing the same ticket can't both admit. */
+  const hash = found?.alias ?? scannedHash;
+  const entry = found;
 
   if (!entry) {
     return {

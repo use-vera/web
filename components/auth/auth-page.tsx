@@ -5,7 +5,6 @@ import SignInView from "@/components/auth/sign-in-view";
 import SignUpView from "@/components/auth/sign-up-view";
 import Wordmark from "@/components/vera/wordmark";
 import {
-  AUTH_COPY,
   AUTH_ROUTES,
   POST_AUTH_ROUTE,
   type AuthRole,
@@ -13,7 +12,7 @@ import {
 } from "@/lib/auth-roles";
 import { isEventStrictlyUpcoming } from "@/lib/event-status";
 import { useEvents } from "@/lib/hooks/use-events";
-import { ArrowLeft, Store } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -25,7 +24,7 @@ interface AuthPageProps {
 /**
  * The full-page counterpart to the auth modal: the same forms, with the events
  * carousel given room to be the reason you are signing up rather than a
- * decorative rail. Attendees and merchants get the identical layout.
+ * decorative rail.
  */
 const AuthPage = ({ role, view }: AuthPageProps) => {
   const router = useRouter();
@@ -42,26 +41,12 @@ const AuthPage = ({ role, view }: AuthPageProps) => {
     .filter(isEventStrictlyUpcoming)
     .slice(0, 6);
 
-  const copy = AUTH_COPY[role][view];
   const redirectTo = searchParams.get("redirectTo");
 
   const handleSuccess = () => {
     router.push(redirectTo || POST_AUTH_ROUTE[role]);
   };
 
-  /* The other role's door, kept out of the primary flow so it never competes
-     with the form itself. */
-  const footer = (
-    <div className="mt-2 border-t border-border pt-5">
-      <Link
-        href={copy.crossHref}
-        className="flex items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <Store className="h-4 w-4" />
-        {copy.crossLabel}
-      </Link>
-    </div>
-  );
 
   return (
     <div className="grid min-h-dvh grid-cols-1 bg-background lg:grid-cols-[1fr_minmax(30rem,40%)]">
@@ -107,7 +92,6 @@ const AuthPage = ({ role, view }: AuthPageProps) => {
                 role={role}
                 onSuccess={handleSuccess}
                 switchToSignUpHref={AUTH_ROUTES[role]["sign-up"]}
-                footer={footer}
                 className="p-0 pt-0"
               />
             ) : (
@@ -115,7 +99,6 @@ const AuthPage = ({ role, view }: AuthPageProps) => {
                 role={role}
                 onSuccess={handleSuccess}
                 switchToSignInHref={AUTH_ROUTES[role]["sign-in"]}
-                footer={footer}
                 className="p-0 pt-0"
               />
             )}

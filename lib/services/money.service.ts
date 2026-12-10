@@ -6,8 +6,6 @@ import {
   type PayoutAccountApi,
   type PayoutAccountPreviewApi,
   type PaymentAttemptApi,
-  type PremiumCheckoutResponse,
-  type SubscriptionStateApi,
   type WalletTransactionApi,
   type WithdrawalApi,
 } from "@/lib/types/money";
@@ -59,9 +57,15 @@ export const moneyService = {
       ),
     ),
 
+  /** Emails a code to the account's address; saving needs it. */
+  requestPayoutAccountCode: async (): Promise<void> => {
+    await clientHttp.post("/wallet/payout-account/code");
+  },
+
   savePayoutAccount: async (payload: {
     bankCode: string;
     accountNumber: string;
+    code: string;
   }): Promise<PayoutAccountApi> =>
     unwrap(
       await clientHttp.post<ApiEnvelope<PayoutAccountApi>>(
@@ -70,11 +74,17 @@ export const moneyService = {
       ),
     ),
 
-  requestWithdrawal: async (amountKobo: number): Promise<WithdrawalApi> =>
+  /* The key makes a retried request the same withdrawal, never a second one. */
+  requestWithdrawal: async (
+    amountKobo: number,
+    idempotencyKey: string,
+  ): Promise<WithdrawalApi> =>
     unwrap(
-      await clientHttp.post<ApiEnvelope<WithdrawalApi>>("/wallet/withdrawals", {
-        amountKobo,
-      }),
+      await clientHttp.post<ApiEnvelope<WithdrawalApi>>(
+        "/wallet/withdrawals",
+        { amountKobo },
+        { headers: { "Idempotency-Key": idempotencyKey } },
+      ),
     ),
 
   listWithdrawals: async (query: {
@@ -85,42 +95,6 @@ export const moneyService = {
       await clientHttp.get<ApiEnvelope<PaginatedResponse<WithdrawalApi>>>(
         "/wallet/withdrawals",
         { params: query },
-      ),
-    ),
-
-  /* --- premium --- */
-
-  getSubscription: async (): Promise<SubscriptionStateApi> =>
-    unwrap(
-      await clientHttp.get<ApiEnvelope<SubscriptionStateApi>>("/subscription"),
-    ),
-
-  initializePremium: async (
-    callbackUrl?: string,
-  ): Promise<PremiumCheckoutResponse> =>
-    unwrap(
-      await clientHttp.post<ApiEnvelope<PremiumCheckoutResponse>>(
-        "/subscription/initialize",
-        { callbackUrl },
-      ),
-    ),
-
-  verifyPremium: async (payload: {
-    reference?: string;
-    paymentAttemptId?: string;
-  }): Promise<{ subscription: SubscriptionStateApi }> =>
-    unwrap(
-      await clientHttp.post<ApiEnvelope<{ subscription: SubscriptionStateApi }>>(
-        "/subscription/verify",
-        payload,
-      ),
-    ),
-
-  restorePremium: async (): Promise<SubscriptionStateApi> =>
-    unwrap(
-      await clientHttp.post<ApiEnvelope<SubscriptionStateApi>>(
-        "/subscription/restore",
-        {},
       ),
     ),
 

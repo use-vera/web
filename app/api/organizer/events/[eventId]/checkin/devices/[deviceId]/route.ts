@@ -1,6 +1,7 @@
 import { proxy } from "@/lib/api/organizer-proxy";
 import { NextRequest } from "next/server";
 
+/** Switches a door phone off; its later uploads are refused. */
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ eventId: string; deviceId: string }> },
@@ -9,6 +10,6 @@ export async function DELETE(
   return proxy(
     request,
     "delete",
-    `/events/${eventId}/checkin/devices/${deviceId}`,
+    `/events/${encodeURIComponent(eventId)}/check-in/devices/${encodeURIComponent(deviceId)}`,
   );
 }

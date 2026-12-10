@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLogout, useSession } from "@/lib/hooks/use-auth";
-import { useMyVendor } from "@/lib/hooks/use-vendor";
 import { navLinks, navMenus } from "@/lib/nav-links";
 import { useActiveNavHref } from "@/lib/use-active-nav-href";
 import { cn, ROUTES } from "@/lib/utils";
@@ -21,8 +20,6 @@ import {
   Download,
   LogOut,
   Megaphone,
-  Store,
-  Terminal,
   Ticket,
 } from "lucide-react";
 import Link from "next/link";
@@ -43,10 +40,6 @@ const SiteHeader = ({ inverted = false }: SiteHeaderProps) => {
   const logout = useLogout();
 
   const user = sessionQuery.data?.user;
-  /* Only asked once someone is signed in, and only to decide whether to offer
-     them their vendor dashboard. */
-  const vendorQuery = useMyVendor(Boolean(user));
-  const vendor = vendorQuery.data ?? null;
 
   const handleDownloadClick = () => {
     router.push(ROUTES.DOWNLOAD);
@@ -164,24 +157,11 @@ const SiteHeader = ({ inverted = false }: SiteHeaderProps) => {
                   </div>
                   <DropdownMenuItem render={<Link href={ROUTES.ACCOUNT} />} className={HEADER_MENU_ITEM}>
                     <MenuTile icon={Ticket} tone="green" />
-                    <MenuLabel title="Your account" description="Tickets, payments and premium." />
+                    <MenuLabel title="Your account" description="Tickets and payments." />
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<Link href={ROUTES.ORGANIZER} />} className={HEADER_MENU_ITEM}>
                     <MenuTile icon={Megaphone} tone="yellow" />
                     <MenuLabel title="Organizer dashboard" description="Your events, sales and payouts." />
-                  </DropdownMenuItem>
-                  {/* Offered only to people who actually sell: for everyone
-                      else it would be a link to a sign-up they did not ask
-                      for. */}
-                  {vendor ? (
-                    <DropdownMenuItem render={<Link href={ROUTES.VENDOR_MENU} />} className={HEADER_MENU_ITEM}>
-                      <MenuTile icon={Store} tone="pink" />
-                      <MenuLabel title="Vendor dashboard" description="Your menu, orders and money." />
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem render={<Link href={ROUTES.DEVELOPERS} />} className={HEADER_MENU_ITEM}>
-                    <MenuTile icon={Terminal} tone="blue" />
-                    <MenuLabel title="Developer portal" description="Keys, docs and the sandbox." />
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleDownloadClick} className={HEADER_MENU_ITEM}>
                     <MenuTile icon={Download} tone="ink" />

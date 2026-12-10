@@ -1,8 +1,11 @@
 import clientHttp from "@/lib/api/client-http";
 import {
   type AuthResponse,
-  type LoginPayload,
+  type CodeReceipt,
   type RegisterPayload,
+  type RequestCodePayload,
+  type VerifyCodePayload,
+  type VerifyCodeResponse,
 } from "@/lib/types/auth";
 
 interface ApiEnvelope<T> {
@@ -18,15 +21,22 @@ export const authService = {
     return response.data.data;
   },
 
-  login: async (payload: LoginPayload): Promise<AuthResponse> => {
-    const response = await clientHttp.post<ApiEnvelope<AuthResponse>>(
-      "/auth/login",
+  requestCode: async (payload: RequestCodePayload): Promise<CodeReceipt> => {
+    const response = await clientHttp.post<ApiEnvelope<CodeReceipt>>("/auth/code", payload);
+
+    return response.data.data;
+  },
+
+  verifyCode: async (payload: VerifyCodePayload): Promise<VerifyCodeResponse> => {
+    const response = await clientHttp.post<ApiEnvelope<VerifyCodeResponse>>(
+      "/auth/verify",
       payload,
     );
 
     return response.data.data;
   },
 
+  /** Finishes a new account after its code was verified. */
   register: async (payload: RegisterPayload): Promise<AuthResponse> => {
     const response = await clientHttp.post<ApiEnvelope<AuthResponse>>(
       "/auth/register",

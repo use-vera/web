@@ -137,10 +137,14 @@ export interface PaginatedResponse<T> {
   totalPages: number;
   hasNextPage: boolean;
   hasPrevPage: boolean;
+  /** v2 pages by cursor: pass it back to get the next page. */
+  nextCursor?: string | null;
 }
 
 export interface EventListQuery {
   page?: number;
+  /** From the previous page's nextCursor. */
+  cursor?: string;
   limit?: number;
   search?: string;
   sort?: "dateAsc" | "newest";

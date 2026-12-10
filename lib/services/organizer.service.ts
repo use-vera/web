@@ -19,6 +19,7 @@ import {
   type MyEventsQuery,
   type OrganizerEventApi,
   type OrganizerEventDetails,
+  type PurchaseRefundApi,
   type TicketCheckInPayload,
   type TicketAddOnApi,
   type TicketCheckInResponse,
@@ -130,14 +131,18 @@ export const organizerService = {
       ),
     ),
 
-  refundTicket: async (
-    ticketId: string,
-    reason?: string,
-  ): Promise<EventTicketApi> =>
+  previewRefund: async (ticketId: string): Promise<PurchaseRefundApi> =>
     unwrap(
-      await clientHttp.post<ApiEnvelope<EventTicketApi>>(
+      await clientHttp.get<ApiEnvelope<PurchaseRefundApi>>(
         `/organizer/tickets/${ticketId}/refund`,
-        { reason },
+      ),
+    ),
+
+  /** Refunds the whole purchase the ticket came from. */
+  refundTicket: async (ticketId: string): Promise<PurchaseRefundApi> =>
+    unwrap(
+      await clientHttp.post<ApiEnvelope<PurchaseRefundApi>>(
+        `/organizer/tickets/${ticketId}/refund`,
       ),
     ),
 

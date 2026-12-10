@@ -1,37 +1,38 @@
-import serverHttp from "@/lib/api/server-http";
-import { forwardBackendError, unauthorizedResponse } from "@/lib/api/route-helpers";
-import { getSession } from "@/lib/session";
-import { NextRequest, NextResponse } from "next/server";
+import { backend, type BackendOptions, type V2Envelope } from "@/lib/api/backend";
+import { forwardBackendError, ok } from "@/lib/api/route-helpers";
+import { NextRequest } from "next/server";
 
 /**
- * Every organizer route is the same shape: require a session, forward to the
- * real backend with the bearer token, pass the envelope straight through.
- * Keeping it in one place stops fourteen route handlers from drifting apart.
+ * Most BFF routes are the same shape: forward to v2 with the session, then
+ * turn v2's `data` into the shape the web's services already read. Keeping it
+ * in one place stops the route handlers from drifting apart.
  */
 export const proxy = async (
   request: NextRequest,
   method: "get" | "post" | "put" | "patch" | "delete",
   path: string,
-  options: { forwardQuery?: boolean; body?: unknown } = {},
+  options: {
+    forwardQuery?: boolean;
+    body?: unknown;
+    params?: BackendOptions["params"];
+    auth?: BackendOptions["auth"];
+    /** v2's `data` to the web's shape. Defaults to passing it through. */
+    adapt?: (data: never) => unknown;
+  } = {},
 ) => {
-  const session = await getSession();
-
-  if (!session) {
-    return unauthorizedResponse();
-  }
-
-  const headers = { Authorization: `Bearer ${session.token}` };
-  const params = options.forwardQuery
-    ? Object.fromEntries(request.nextUrl.searchParams.entries())
-    : undefined;
+  const params = {
+    ...(options.forwardQuery ? Object.fromEntries(request.nextUrl.searchParams.entries()) : {}),
+    ...options.params,
+  };
 
   try {
-    const response =
-      method === "get" || method === "delete"
-        ? await serverHttp[method](path, { params, headers })
-        : await serverHttp[method](path, options.body ?? {}, { params, headers });
-
-    return NextResponse.json(response.data);
+    const envelope = await backend<V2Envelope<unknown> | undefined>(method, path, {
+      body: options.body,
+      params,
+      auth: options.auth,
+    });
+    const data = envelope?.data ?? null;
+    return ok(options.adapt ? options.adapt(data as never) : data);
   } catch (error) {
     return forwardBackendError(error);
   }

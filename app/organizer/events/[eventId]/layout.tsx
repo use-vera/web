@@ -21,7 +21,6 @@ import {
   Package,
   Pencil,
   ScanLine,
-  Store,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -34,7 +33,6 @@ const TABS: { segment: string; label: string; icon: LucideIcon }[] = [
   { segment: "check-in", label: "Door", icon: ScanLine },
   { segment: "insights", label: "Insights", icon: ChartNoAxesColumn },
   { segment: "add-ons", label: "Add-ons", icon: Package },
-  { segment: "vendors", label: "Vendors", icon: Store },
   { segment: "promo-codes", label: "Promo codes", icon: BadgePercent },
   { segment: "promote", label: "Promote", icon: Megaphone },
   { segment: "exports", label: "Exports", icon: Download },

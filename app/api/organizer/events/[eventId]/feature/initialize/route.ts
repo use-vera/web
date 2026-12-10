@@ -1,12 +1,17 @@
 import { proxy, readBody } from "@/lib/api/organizer-proxy";
+import { toFeatureCheckout, type FeaturedBookingV2 } from "@/lib/api/v2/featured";
 import { NextRequest } from "next/server";
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ eventId: string }> },
-) {
+/** Books featured days and starts paying for them. */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  return proxy(request, "post", `/events/${eventId}/feature/initialize`, {
-    body: await readBody(request),
+  const body = (await readBody(request)) as { startDate?: string; days?: number };
+  return proxy(request, "post", `/events/${encodeURIComponent(eventId)}/featured`, {
+    body: {
+      firstDay: body.startDate,
+      days: body.days,
+      returnUrl: process.env.CHECKOUT_RETURN_URL || undefined,
+    },
+    adapt: ({ booking }: { booking: FeaturedBookingV2 }) => toFeatureCheckout(booking),
   });
 }

@@ -359,6 +359,17 @@ export interface CreateEventPayload {
   status?: "draft" | "published";
 }
 
+/** Refunding the purchase a ticket came from: v2 refunds whole purchases. */
+export interface PurchaseRefundApi {
+  orderId: string;
+  buyerName: string;
+  /** Every ticket bought with it, all of which stop working. */
+  tickets: number;
+  refundNaira: number;
+  /** What Paystack keeps from the refund, taken from the organizer's wallet. */
+  costNaira: number;
+}
+
 export interface CancelEventResponse {
   event: OrganizerEventApi;
   affectedTicketCount: number;

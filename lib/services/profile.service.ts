@@ -11,9 +11,7 @@ export interface ProfileApi extends AuthUser {
   phoneNumber?: string;
   title?: string;
   bio?: string;
-  state?: string;
-  /* ISO date. Asked for where it decides something, never on sign-up. */
-  dateOfBirth?: string;
+  city?: string;
 }
 
 export interface UpdateProfilePayload {
@@ -22,9 +20,7 @@ export interface UpdateProfilePayload {
   phoneNumber?: string;
   title?: string;
   bio?: string;
-  state?: string;
-  /* ISO date. Asked for where it decides something, never on sign-up. */
-  dateOfBirth?: string;
+  city?: string;
 }
 
 export const profileService = {
@@ -45,12 +41,5 @@ export const profileService = {
     const data = response.data.data;
 
     return "user" in data ? data.user : data;
-  },
-
-  changePassword: async (payload: {
-    currentPassword: string;
-    newPassword: string;
-  }): Promise<void> => {
-    await clientHttp.patch("/users/me/password", payload);
   },
 };

@@ -23,9 +23,3 @@ export const useUpdateProfile = () => {
     },
   });
 };
-
-export const useChangePassword = () =>
-  useMutation({
-    mutationFn: (payload: { currentPassword: string; newPassword: string }) =>
-      profileService.changePassword(payload),
-  });
