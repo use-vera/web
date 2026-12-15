@@ -20,6 +20,7 @@ import {
   Download,
   LogOut,
   Megaphone,
+  Store,
   Ticket,
 } from "lucide-react";
 import Link from "next/link";
@@ -162,6 +163,10 @@ const SiteHeader = ({ inverted = false }: SiteHeaderProps) => {
                   <DropdownMenuItem render={<Link href={ROUTES.ORGANIZER} />} className={HEADER_MENU_ITEM}>
                     <MenuTile icon={Megaphone} tone="yellow" />
                     <MenuLabel title="Organizer dashboard" description="Your events, sales and payouts." />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem render={<Link href={ROUTES.VENDOR} />} className={HEADER_MENU_ITEM}>
+                    <MenuTile icon={Store} tone="blue" />
+                    <MenuLabel title="Vendor dashboard" description="Your shop, catalogue and stalls." />
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleDownloadClick} className={HEADER_MENU_ITEM}>
                     <MenuTile icon={Download} tone="ink" />

@@ -6,6 +6,7 @@ export const ROUTES = Object.freeze({
   TICKETS: "/tickets",
   ACCOUNT: "/account/tickets",
   ORGANIZER: "/organizer",
+  VENDOR: "/vendor",
   SIGN_IN: "/sign-in",
   SIGN_UP: "/sign-up",
 });

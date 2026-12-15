@@ -21,6 +21,7 @@ import {
   Package,
   Pencil,
   ScanLine,
+  Store,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ const TABS: { segment: string; label: string; icon: LucideIcon }[] = [
   { segment: "check-in", label: "Door", icon: ScanLine },
   { segment: "insights", label: "Insights", icon: ChartNoAxesColumn },
   { segment: "add-ons", label: "Add-ons", icon: Package },
+  { segment: "vendors", label: "Vendors", icon: Store },
   { segment: "promo-codes", label: "Promo codes", icon: BadgePercent },
   { segment: "promote", label: "Promote", icon: Megaphone },
   { segment: "exports", label: "Exports", icon: Download },
@@ -145,7 +147,8 @@ const EventLayout = ({ children }: { children: React.ReactNode }) => {
         <div className={cn("flex gap-2 overflow-x-auto", NO_SCROLLBAR)}>
           {TABS.map((tab) => {
             const href = tab.segment ? `${base}/${tab.segment}` : base;
-            const active = pathname === href;
+            /* A section's own pages (a stall, the plan) keep its tab lit. */
+            const active = pathname === href || (tab.segment !== "" && pathname.startsWith(`${href}/`));
             return (
               <Link
                 key={tab.label}
