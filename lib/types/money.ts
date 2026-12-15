@@ -27,6 +27,7 @@ export interface OrganizerWalletApi {
 export type WalletTransactionType =
   | "ticket_sale"
   | "add_on_sale"
+  | "stall_fee"
   | "ticket_upgrade"
   | "platform_fee"
   | "refund"

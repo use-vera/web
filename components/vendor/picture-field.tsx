@@ -145,7 +145,7 @@ export const PictureField = ({
         <FilledTile
           url={value}
           onRemove={() => onChange("")}
-          removeLabel={`Remove the ${label.toLowerCase()}`}
+          removeLabel={`Remove the ${label.toLowerCase().replace(/^add /, "")}`}
         />
       ) : (
         <EmptyTile

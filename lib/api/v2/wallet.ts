@@ -96,6 +96,7 @@ export const toWithdrawal = (withdrawal: WithdrawalV2): WithdrawalApi => ({
 const ENTRY_TYPE: Record<string, WalletTransactionType> = {
   sale: "ticket_sale",
   resale: "ticket_sale",
+  stall_fee: "stall_fee",
   refund: "refund",
   payback_refund: "refund",
   cancellation_cost: "adjustment",

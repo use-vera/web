@@ -66,7 +66,7 @@ const explain = (action: Confirmable, stall: Stall) => {
             : `Give up your stall at ${event}?`,
         body:
           stall.status === "requested"
-            ? "The organiser is told. You can't ask again for this event."
+            ? "The organiser is told."
             : paid
               ? `You're refunded ${naira(stall.payment?.amountKobo ?? 0)} minus Paystack's processing charge on your payment, which Paystack keeps. The stall goes back to the organiser.`
               : "The stall goes back to the organiser. You haven't paid anything, so there's nothing to refund.",
