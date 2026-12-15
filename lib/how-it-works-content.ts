@@ -55,7 +55,7 @@ export const HOW_IT_WORKS_FAQS: HowItWorksFaq[] = [
   {
     question: "Is my payment information safe?",
     answer:
-      "Vera never stores your card details. Payments run through Paystack's secure checkout, and we only ever see the confirmation, not your card.",
+      "Vera never sees your card number. Payments run through Paystack's secure checkout. If you choose to save a card, Paystack keeps it and we only see enough to show you which one it is, like the last four digits.",
   },
   {
     question: "Do I need a ticket to see an event's moments?",

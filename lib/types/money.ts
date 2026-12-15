@@ -28,6 +28,7 @@ export type WalletTransactionType =
   | "ticket_sale"
   | "add_on_sale"
   | "stall_fee"
+  | "stall_sale"
   | "ticket_upgrade"
   | "platform_fee"
   | "refund"

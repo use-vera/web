@@ -19,6 +19,7 @@ import { useState } from "react";
 const TYPE_LABELS: Record<WalletTransactionType, string> = {
   ticket_sale: "Ticket sale",
   stall_fee: "Stall fee",
+  stall_sale: "Stall sale",
   add_on_sale: "Add-on sale",
   ticket_upgrade: "Ticket upgrade",
   platform_fee: "Platform fee",

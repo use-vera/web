@@ -117,6 +117,10 @@ export const ItemForm = ({
       ),
     );
 
+  /* By name, as v2 matches them. */
+  const stockBefore = (optionName: string) =>
+    item?.variants.find((variant) => variant.name.toLowerCase() === optionName.trim().toLowerCase())?.stock;
+
   const stockOf = (digits: string) =>
     counted && digits !== "" ? Number(digits) : null;
 
@@ -143,8 +147,9 @@ export const ItemForm = ({
                 .map((variant) => ({
                   name: variant.name.trim(),
                   stock: stockOf(variant.stock),
+                  stockWas: stockBefore(variant.name),
                 }))
-            : [{ name: "Standard", stock: stockOf(stock) }],
+            : [{ name: "Standard", stock: stockOf(stock), stockWas: stockBefore("Standard") }],
         },
       });
       onSaved();

@@ -217,7 +217,8 @@ export interface ItemInput {
   priceKobo: number;
   adultOnly: boolean;
   sortOrder?: number;
-  variants: { name: string; stock: number | null }[];
+  /* stockWas is the count on screen before editing, so sales made meanwhile aren't undone. */
+  variants: { name: string; stock: number | null; stockWas?: number | null }[];
 }
 
 export interface OpenEvent {
