@@ -55,18 +55,19 @@ const SlotCalendar = ({
           const places = chosen.map((option) => option.days.find((item) => item.day === day));
           const left = Math.min(...places.map((place) => place?.placesLeft ?? 0));
           const yours = Math.min(...places.map((place) => place?.yoursLeft ?? 0));
-          const full = left <= 0 || yours <= 0;
+          const booked = places.some((place) => place?.booked);
+          const full = booked || left <= 0 || yours <= 0;
           const outside = day < earliest || Boolean(latest && day > latest);
           const inRun = day >= start && day <= lastDay;
           const date = dateOf(day);
-          const status = left <= 0 ? "Full" : yours <= 0 ? "Your limit" : `${left} left`;
+          const status = booked ? "Booked" : left <= 0 ? "Full" : yours <= 0 ? "Your limit" : `${left} left`;
           return (
             <button
               key={day}
               type="button"
               disabled={outside || full}
               aria-pressed={day === start}
-              aria-label={`${adDayLabel(day)}, ${outside ? "not available" : status}`}
+              aria-label={`${adDayLabel(day)}, ${outside && !booked ? "not available" : status}`}
               onClick={() => onPick(day)}
               style={index === 0 ? { gridColumnStart: lead + 1 } : undefined}
               className={cn(
@@ -75,7 +76,9 @@ const SlotCalendar = ({
                   ? full
                     ? "border-destructive bg-destructive/10 text-destructive"
                     : "border-foreground bg-foreground text-background"
-                  : full || outside
+                  : booked
+                    ? "border-transparent bg-accent text-accent-foreground"
+                    : full || outside
                     ? "border-transparent bg-secondary/60 text-muted-foreground"
                     : "border-border hover:border-foreground",
               )}
@@ -86,8 +89,8 @@ const SlotCalendar = ({
                   ? ` ${date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}`
                   : ""}
               </span>
-              {outside ? null : (
-                <span className={cn("text-[11px] leading-tight font-semibold tabular-nums", !inRun && "text-muted-foreground")}>
+              {outside && !booked ? null : (
+                <span className={cn("text-[11px] leading-tight font-semibold tabular-nums", !inRun && !booked && "text-muted-foreground")}>
                   {status}
                 </span>
               )}
@@ -102,7 +105,7 @@ const SlotCalendar = ({
       ) : null}
       <p className="text-[13px] text-muted-foreground">
         {chosen.map((option) => `${option.placesPerDay} ${option.format === "banner" ? "banner" : "featured"} places a day`).join(", ")}. One
-        organizer can hold two of each. Updates as places go.
+        organizer can hold two of each, for different events. Updates as places go.
       </p>
     </div>
   );

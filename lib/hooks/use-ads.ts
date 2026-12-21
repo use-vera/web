@@ -64,10 +64,10 @@ const MY_ADS_KEY = ["ads", "mine"] as const;
 const OPTION_DAYS = 60;
 
 /** Prices, and the places left on the days from one. */
-export const useAdOptions = (from: string) =>
+export const useAdOptions = (from: string, eventId: string) =>
   useQuery({
-    queryKey: ["ads", "options", from],
-    queryFn: () => adService.getOptions(from, OPTION_DAYS),
+    queryKey: ["ads", "options", eventId, from],
+    queryFn: () => adService.getOptions(from, OPTION_DAYS, eventId),
     placeholderData: keepPreviousData,
     /* Places go while someone is choosing. */
     refetchInterval: 15 * 1000,

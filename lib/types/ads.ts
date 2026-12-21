@@ -36,8 +36,8 @@ export interface AdOptionFormat {
   /** The soonest a run can start: a new banner needs a day to be looked at. */
   firstDay: string;
   prices: { days: number; priceKobo: number }[];
-  /** yoursLeft: how many more you can take that day; there's a limit each. */
-  days: { day: string; placesLeft: number; yoursLeft: number }[];
+  /** yoursLeft: how many more you can take that day; there's a limit each. booked: this event already has it. */
+  days: { day: string; placesLeft: number; yoursLeft: number; booked?: boolean }[];
 }
 
 export interface AdOptions {

@@ -13,6 +13,12 @@ import {
   PanelHeader,
 } from "@/components/organizer/organizer-primitives";
 import { usePay } from "@/components/payments/use-pay";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import Button from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import EventPoster, { POSTER_TONES } from "@/components/vera/event-poster";
@@ -128,7 +134,7 @@ const PromoteForm = ({
   ]
     .sort()
     .at(-1) as string;
-  const optionsQuery = useAdOptions(lagosToday());
+  const optionsQuery = useAdOptions(lagosToday(), event._id);
   const options = optionsQuery.data ?? firstOptions;
   /* A series runs past its first date, so only a one-off has a known end here;
      v2 checks both. */
@@ -157,9 +163,15 @@ const PromoteForm = ({
       (day) => day.day >= start && day.day <= lastDay,
     );
     const name = FORMATS[format].title;
-    const full = run.filter((day) => day.placesLeft <= 0);
-    const mine = run.filter((day) => day.placesLeft > 0 && day.yoursLeft <= 0);
+    const booked = run.filter((day) => day.booked);
+    const full = run.filter((day) => !day.booked && day.placesLeft <= 0);
+    const mine = run.filter(
+      (day) => !day.booked && day.placesLeft > 0 && day.yoursLeft <= 0,
+    );
     return [
+      booked.length
+        ? `This event already has ${format === "banner" ? "a banner" : "a featured place"} on ${adDayLabel(booked[0].day)}${booked.length > 1 ? ` and ${booked.length - 1} more of those days` : ""}.`
+        : "",
       full.length
         ? `${name} is sold out on ${full
             .slice(0, 3)
@@ -367,14 +379,21 @@ const PromoteForm = ({
           >
             {picker}
             {reusing ? null : (
-              <details className="rounded-[20px] border-[1.5px] border-border px-5 py-4" open={!bannerUrl}>
-                <summary className="cursor-pointer text-[15px] font-bold">What we approve</summary>
-                <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
-                  {options.guidelines.map((rule) => (
-                    <li key={rule}>{rule}</li>
-                  ))}
-                </ul>
-              </details>
+              <Accordion className="rounded-[20px] border-[1.5px] border-border px-5">
+                <AccordionItem value="rules" className="border-0">
+                  <AccordionTrigger>What we approve</AccordionTrigger>
+                  <AccordionPanel>
+                    <ul className="flex flex-col gap-2">
+                      {options.guidelines.map((rule) => (
+                        <li key={rule} className="flex gap-2.5">
+                          <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
+                          {rule}
+                        </li>
+                      ))}
+                    </ul>
+                  </AccordionPanel>
+                </AccordionItem>
+              </Accordion>
             )}
             {bannerUrl ? (
               <div className="flex flex-col gap-3">
@@ -527,7 +546,7 @@ const PromotePage = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const renewId = useSearchParams().get("renew");
   const eventQuery = useOrganizerEvent(eventId);
-  const optionsQuery = useAdOptions(lagosToday());
+  const optionsQuery = useAdOptions(lagosToday(), eventId);
   const myAdsQuery = useMyAds();
   const event = eventQuery.data?.event;
   const failed = [

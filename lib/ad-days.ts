@@ -12,9 +12,9 @@ export const lagosToday = () =>
 export const lagosDay = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(iso));
 
-/** The first day a run of this length fits, with a place free every day of it; else the earliest it could start. */
+/** The first day a run of this length fits, with a place free every day of it; else the first free day. */
 export const firstOpenStart = (
-  options: { format: string; days: { day: string; placesLeft: number; yoursLeft: number }[] }[],
+  options: { format: string; days: { day: string; placesLeft: number; yoursLeft: number; booked?: boolean }[] }[],
   formats: string[],
   days: number,
   earliest: string,
@@ -23,7 +23,7 @@ export const firstOpenStart = (
   const taken = new Set(
     options
       .filter((option) => formats.includes(option.format))
-      .flatMap((option) => option.days.filter((day) => day.placesLeft <= 0 || day.yoursLeft <= 0).map((day) => day.day)),
+      .flatMap((option) => option.days.filter((day) => day.booked || day.placesLeft <= 0 || day.yoursLeft <= 0).map((day) => day.day)),
   );
   const known = options[0]?.days.map((day) => day.day) ?? [];
   const fits = (start: string) => {
@@ -32,7 +32,8 @@ export const firstOpenStart = (
     for (let day = start; day <= last; day = addDays(day, 1)) if (taken.has(day)) return false;
     return true;
   };
-  return known.find((day) => day >= earliest && fits(day)) ?? earliest;
+  const free = (day: string) => day >= earliest && (!latest || day <= latest) && !taken.has(day);
+  return known.find((day) => day >= earliest && fits(day)) ?? known.find(free) ?? earliest;
 };
 
 /** "Sat 26 Dec" */

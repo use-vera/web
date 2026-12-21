@@ -5,6 +5,6 @@ import { NextRequest } from "next/server";
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams;
   return proxy(request, "get", "/ads/options", {
-    params: { from: query.get("from") ?? undefined, days: Number(query.get("days")) || undefined },
+    params: { from: query.get("from") ?? undefined, days: Number(query.get("days")) || undefined, eventId: query.get("eventId") ?? undefined },
   });
 }

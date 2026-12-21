@@ -27,8 +27,8 @@ export const adService = {
 
   /* --- the organizer's side --- */
 
-  getOptions: async (from: string, days: number): Promise<AdOptions> =>
-    (await clientHttp.get<ApiEnvelope<AdOptions>>("/organizer/ads/options", { params: { from, days } })).data.data,
+  getOptions: async (from: string, days: number, eventId: string): Promise<AdOptions> =>
+    (await clientHttp.get<ApiEnvelope<AdOptions>>("/organizer/ads/options", { params: { from, days, eventId } })).data.data,
 
   listMine: async (): Promise<MyAd[]> =>
     (await clientHttp.get<ApiEnvelope<{ items: MyAd[] }>>("/organizer/ads")).data.data.items,
