@@ -29,12 +29,21 @@ const DURATIONS = [1, 3, 7, 14, 30];
 const isoDate = (date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(date);
 
+/** From 6pm in Lagos a run starts the next day, so nobody pays for half an evening. */
+const firstStart = () => {
+  const now = new Date();
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(now),
+  );
+  return isoDate(hour >= 18 ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : now);
+};
+
 const PromotePage = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const eventQuery = useOrganizerEvent(eventId);
   const event = eventQuery.data?.event;
 
-  const [startDate, setStartDate] = useState(() => isoDate(new Date()));
+  const [startDate, setStartDate] = useState(firstStart);
   const [days, setDays] = useState(7);
 
   const availabilityQuery = useFeatureAvailability(startDate, days);

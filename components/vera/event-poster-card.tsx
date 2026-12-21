@@ -5,7 +5,14 @@ import { type PublicEventApi } from "@/lib/types/event";
 import Link from "next/link";
 
 /** The app's poster card, larger: the flat poster first, then host, name, when and where, and the price. */
-const EventPosterCard = ({ event }: { event: PublicEventApi }) => {
+const EventPosterCard = ({
+  event,
+  badge,
+}: {
+  event: PublicEventApi;
+  /** Shown beside "Live now", e.g. that it's promoted. */
+  badge?: React.ReactNode;
+}) => {
   const when = event.nextOccurrenceAt || event.startsAt;
   const live = isEventLive(event);
   const host = hostOf(event);
@@ -20,11 +27,16 @@ const EventPosterCard = ({ event }: { event: PublicEventApi }) => {
         className="aspect-[4/3.4] w-full transition-transform duration-300 group-hover:-translate-y-1"
         titleClassName="text-[clamp(30px,3vw,42px)]"
         badge={
-          live ? (
-            <span className="flex h-7 items-center gap-1.5 rounded-full bg-background px-3 text-xs font-bold text-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Live now
-            </span>
+          live || badge ? (
+            <>
+              {live ? (
+                <span className="flex h-7 items-center gap-1.5 rounded-full bg-background px-3 text-xs font-bold text-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  Live now
+                </span>
+              ) : null}
+              {badge}
+            </>
           ) : null
         }
       />

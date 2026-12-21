@@ -57,6 +57,8 @@ export interface EventSalesPolicyApi {
 }
 
 export interface PublicEventApi {
+  /** On a featured event: what views and clicks are counted against. */
+  adId?: string;
   _id: string;
   organizerUserId: EventOrganizerSummary | string;
   eventCenterId?: EventCenterSummary | string | null;

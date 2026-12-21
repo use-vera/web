@@ -9,6 +9,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import DisplayHeading from "@/components/vera/display-heading";
 import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
+import PromotedBanners from "@/components/ads/promoted-banners";
+import PromotedCard from "@/components/ads/promoted-card";
 import EventPosterCard from "@/components/vera/event-poster-card";
 import { useCategories } from "@/lib/hooks/use-categories";
 import {
@@ -333,6 +335,8 @@ export default function EventsPage() {
           ) : null}
         </div>
 
+        {searching ? null : <PromotedBanners />}
+
         {searching ? null : (
           <NearYou
             status={geolocation.status}
@@ -370,7 +374,7 @@ export default function EventsPage() {
                   ))
                 : /* Every one: each organizer paid to be seen here. */
                   featured.map((event) => (
-                    <EventPosterCard key={event._id} event={event} />
+                    <PromotedCard key={event._id} event={event} />
                   ))}
             </div>
           </section>

@@ -1,3 +1,4 @@
+import PromotedBanners from "@/components/ads/promoted-banners";
 import DownloadBand from "@/components/download-band";
 import HomeComingUp from "@/components/home/home-coming-up";
 import HomeHero from "@/components/home/home-hero";
@@ -14,6 +15,8 @@ export default function Home() {
   return (
     <main className="flex-1">
       <HomeHero />
+
+      <PromotedBanners className="mx-auto max-w-[1240px] px-[clamp(16px,4vw,40px)] pb-[clamp(48px,7vw,96px)]" />
 
       <HomeComingUp />
 

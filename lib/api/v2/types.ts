@@ -21,6 +21,8 @@ export interface CategoryV2 {
 
 /** An event at one date, as v2 lists show it. */
 export interface EventCardV2 {
+  /** On a featured card: what views and clicks are counted against. */
+  adId?: string;
   id: string;
   status: string;
   name: string;

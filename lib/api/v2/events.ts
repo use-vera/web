@@ -61,6 +61,7 @@ export const cardToEvent = (card: EventCardV2): PublicEventApi => ({
   averageRating: 0,
   ratingsCount: 0,
   organizerBadge: null,
+  adId: card.adId,
 });
 
 const recurrenceType = (kind?: string): NonNullable<PublicEventApi["recurrence"]>["type"] => {
