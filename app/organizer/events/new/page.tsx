@@ -327,7 +327,13 @@ const NewEventPage = () => {
       const created = await createEvent.mutateAsync(
         draftToPayload(draft, status),
       );
-      toast.success(status === "published" ? "Event published" : "Draft saved");
+      if (status === "published") {
+        toast.success("Event published", {
+          action: { label: "Promote it", onClick: () => router.push(`/organizer/events/${created._id}/promote`) },
+        });
+      } else {
+        toast.success("Draft saved");
+      }
       router.push(`/organizer/events/${created._id}`);
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Couldn't create the event"));

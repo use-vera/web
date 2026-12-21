@@ -24,7 +24,7 @@ const DATA_URI = /^data:(image\/(?:jpeg|jpg|png|webp|heic));base64,([A-Za-z0-9+/
  * permission, and the BFF sends the file to Cloudinary with it. The browser
  * never holds the signature. Returns the file's https address.
  */
-export const uploadPicture = async (dataUri: string, purpose: "avatar" | "event_image" | "vendor_image") => {
+export const uploadPicture = async (dataUri: string, purpose: "avatar" | "event_image" | "vendor_image" | "ad_banner") => {
   const match = DATA_URI.exec(dataUri);
   if (!match) {
     throw new UploadError("Pick a JPG, PNG, WebP or HEIC picture.");

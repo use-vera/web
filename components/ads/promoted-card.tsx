@@ -13,7 +13,7 @@ const PromotedCard = ({ event }: { event: PublicEventApi }) => {
   const { adId } = event;
 
   return (
-    <div ref={ref} onClick={adId ? () => countClick(adId, "featured") : undefined}>
+    <div ref={ref} onClick={adId ? () => countClick(adId, "featured", event._id) : undefined}>
       <EventPosterCard event={event} badge={<PromotedBadge />} />
     </div>
   );

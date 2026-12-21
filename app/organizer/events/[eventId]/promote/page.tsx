@@ -1,323 +1,571 @@
 "use client";
 
-import { usePay } from "@/components/payments/use-pay";
-import { Eyebrow, PANEL } from "@/components/organizer/organizer-primitives";
-import Badge from "@/components/ui/badge";
-import Button from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { OrganizerField } from "@/components/organizer/organizer-field";
-import { Skeleton } from "@/components/ui/skeleton";
-import { getApiErrorMessage } from "@/lib/api/error-message";
-import { formatNairaAmount } from "@/lib/format-currency";
+import BannerFace from "@/components/ads/banner-face";
 import {
-  useFeatureAvailability,
-  useInitializeEventFeature,
+  useBannerPicker,
+  type BannerPicture,
+} from "@/components/ads/banner-picker";
+import PromotedBadge from "@/components/ads/promoted-badge";
+import SlotCalendar from "@/components/ads/slot-calendar";
+import {
+  ErrorState,
+  Panel,
+  PanelHeader,
+} from "@/components/organizer/organizer-primitives";
+import { usePay } from "@/components/payments/use-pay";
+import Button from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import EventPoster, { POSTER_TONES } from "@/components/vera/event-poster";
+import {
+  addDays,
+  adDayLabel,
+  adRunLabel,
+  firstOpenStart,
+  lagosDay,
+  lagosToday,
+} from "@/lib/ad-days";
+import { getApiErrorMessage } from "@/lib/api/error-message";
+import { formatKobo } from "@/lib/format-currency";
+import { useAdOptions, useMyAds, usePromote } from "@/lib/hooks/use-ads";
+import {
   useOrganizerEvent,
   useVerifyEventFeature,
 } from "@/lib/hooks/use-organizer";
-import { cloudinaryVariant } from "@/lib/cloudinary";
+import type { AdFormat, AdOptions, MyAd } from "@/lib/types/ads";
+import type { OrganizerEventApi } from "@/lib/types/organizer";
 import { cn } from "@/lib/utils";
-import { POSTER_TONES } from "@/components/vera/event-poster";
-import { Check, Megaphone, Ticket, TrendingUp, TriangleAlert } from "lucide-react";
-import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { Check, ImagePlus, Loader2, TriangleAlert } from "lucide-react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-const DURATIONS = [1, 3, 7, 14, 30];
-
-/* Days are sold by Lagos date; in UTC, "today" is still yesterday until 1am. */
-const isoDate = (date: Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(date);
-
-/** From 6pm in Lagos a run starts the next day, so nobody pays for half an evening. */
-const firstStart = () => {
-  const now = new Date();
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(now),
-  );
-  return isoDate(hour >= 18 ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : now);
+const FORMATS: Record<AdFormat, { title: string; description: string }> = {
+  banner: {
+    title: "Banner",
+    description:
+      "Your picture at the top of Home, for everyone on Vera. We check it before it shows.",
+  },
+  featured: {
+    title: "Featured",
+    description:
+      "A place among the featured events, for people in your event's city.",
+  },
 };
 
-const PromotePage = () => {
-  const { eventId } = useParams<{ eventId: string }>();
-  const eventQuery = useOrganizerEvent(eventId);
-  const event = eventQuery.data?.event;
+const daysLabel = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
 
-  const [startDate, setStartDate] = useState(firstStart);
-  const [days, setDays] = useState(7);
+const Step = ({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) => (
+  <section className="flex flex-col gap-3">
+    <div>
+      <h3 className="text-[17px] font-bold tracking-[-0.01em]">{title}</h3>
+      {hint ? (
+        <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+    {children}
+  </section>
+);
 
-  const availabilityQuery = useFeatureAvailability(startDate, days);
-  const initialize = useInitializeEventFeature(eventId);
+const PromoteForm = ({
+  event,
+  options: firstOptions,
+  renewing,
+}: {
+  event: OrganizerEventApi;
+  options: AdOptions;
+  /** An earlier ad being run again. */
+  renewing?: MyAd;
+}) => {
+  const router = useRouter();
+  const promote = usePromote(event._id);
   const verify = useVerifyEventFeature();
   const { pay, payDialogs } = usePay();
 
-  const availability = availabilityQuery.data;
-  const blockedDays = useMemo(
-    () => (availability?.availability ?? []).filter((day) => day.remaining <= 0),
-    [availability],
+  const onSale = firstOptions.formats
+    .filter((option) => option.onSale)
+    .map((option) => option.format);
+  const [formats, setFormats] = useState<AdFormat[]>(() => {
+    const before =
+      renewing?.formats.filter((format) => onSale.includes(format)) ?? [];
+    return before.length
+      ? before
+      : onSale.includes("featured")
+        ? ["featured"]
+        : onSale.slice(0, 1);
+  });
+  const [days, setDays] = useState(() => {
+    const lengths =
+      firstOptions.formats[0]?.prices.map((price) => price.days) ?? [];
+    /* An older ad may have run for a length that's no longer sold. */
+    return renewing && lengths.includes(renewing.days) ? renewing.days : 7;
+  });
+  const [pickedStart, setPickedStart] = useState<string | null>(null);
+  const [picture, setPicture] = useState<BannerPicture | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const { picker, open, uploading } = useBannerPicker(setPicture);
+
+  const hasBanner = formats.includes("banner");
+  /* An approved banner runs again as it is; a new picture is checked first. */
+  const approvedBanner =
+    renewing?.review === "approved" ? renewing.bannerUrl : null;
+  const reusing = hasBanner && !picture && Boolean(approvedBanner);
+  const bannerUrl = picture?.url ?? approvedBanner;
+
+  const soonest = (format: AdFormat) =>
+    firstOptions.formats.find((option) => option.format === format)?.firstDay ??
+    lagosToday();
+  const earliest = [
+    hasBanner && !reusing ? soonest("banner") : soonest("featured"),
+    renewing ? addDays(renewing.lastDay, 1) : "",
+  ]
+    .sort()
+    .at(-1) as string;
+  const optionsQuery = useAdOptions(lagosToday());
+  const options = optionsQuery.data ?? firstOptions;
+  /* A series runs past its first date, so only a one-off has a known end here;
+     v2 checks both. */
+  const oneOff = !event.recurrence || event.recurrence.type === "none";
+  const eventEnds = lagosDay(event.endsAt);
+  const start =
+    pickedStart && pickedStart > earliest
+      ? pickedStart
+      : firstOpenStart(options.formats, formats, days, earliest, oneOff ? eventEnds : undefined);
+  const lastDay = addDays(start, days - 1);
+
+  const optionFor = (format: AdFormat) =>
+    options.formats.find((option) => option.format === format);
+  const priceOf = (format: AdFormat, length: number) =>
+    optionFor(format)?.prices.find((price) => price.days === length)
+      ?.priceKobo ?? 0;
+  const totalFor = (length: number) =>
+    formats.reduce((sum, format) => sum + priceOf(format, length), 0);
+  const total = totalFor(days);
+
+  const pastEnd = (length: number) =>
+    oneOff && addDays(start, length - 1) > eventEnds;
+
+  const problems = formats.flatMap((format) => {
+    const run = (optionFor(format)?.days ?? []).filter(
+      (day) => day.day >= start && day.day <= lastDay,
+    );
+    const name = FORMATS[format].title;
+    const full = run.filter((day) => day.placesLeft <= 0);
+    const mine = run.filter((day) => day.placesLeft > 0 && day.yoursLeft <= 0);
+    return [
+      full.length
+        ? `${name} is sold out on ${full
+            .slice(0, 3)
+            .map((day) => adDayLabel(day.day))
+            .join(", ")}${full.length > 3 ? " and more" : ""}.`
+        : "",
+      mine.length
+        ? `You already have as many ${name.toLowerCase()} places as one organizer can on ${adDayLabel(mine[0].day)}.`
+        : "",
+    ].filter(Boolean);
+  });
+  if (pastEnd(days))
+    problems.push(
+      `Your event is over on ${adDayLabel(eventEnds)}. Pick a shorter run.`,
+    );
+
+  const fewest = Math.min(
+    ...formats.map((format) =>
+      Math.min(
+        ...(optionFor(format)?.days ?? [])
+          .filter((day) => day.day >= start && day.day <= lastDay)
+          .map((day) => day.placesLeft),
+      ),
+    ),
   );
+  const missingPicture = hasBanner && !bannerUrl;
+  const live = event.status === "published";
 
-  const promote = async () => {
+  const toggle = (format: AdFormat) =>
+    setFormats((current) =>
+      current.includes(format)
+        ? current.length > 1
+          ? current.filter((item) => item !== format)
+          : current
+        : [...current, format],
+    );
+
+  const buy = async () => {
     try {
-      const response = await pay({
-        amountKobo: Math.round((availability?.totalNaira ?? 0) * 100),
-        start: (payWith) => initialize.mutateAsync({ startDate, days, payWith }),
-        payUrl: (started) => started.payment?.authorizationUrl,
+      const booking = await pay({
+        amountKobo: total,
+        start: (payWith) =>
+          promote.mutateAsync({
+            formats,
+            firstDay: start,
+            days,
+            bannerUploadId: hasBanner ? picture?.uploadId : undefined,
+            renewsId: reusing ? renewing?.id : undefined,
+            payWith,
+          }),
+        payUrl: (started) => started.authorizationUrl,
       });
+      if (!booking) return;
 
-      if (!response) {
-        return;
+      let status = booking.status;
+      if (status === "pending") {
+        setFinishing(true);
+        status = (await verify.mutateAsync(booking.id)).booking.status;
       }
-
-      if (response.requiresPayment && response.paymentAttemptId) {
-        const { booking } = await verify.mutateAsync(response.paymentAttemptId);
-
-        if (booking.status !== "paid") {
-          toast.message("We haven't seen the payment yet", {
-            description:
-              "If you paid, featuring starts by itself once it lands.",
-          });
-          return;
-        }
+      if (status !== "paid") {
+        toast.message("We haven't seen the payment yet", {
+          description: "If you paid, it goes ahead by itself once it lands.",
+        });
+      } else if (booking.review === "waiting") {
+        toast.success("Paid. We'll check your banner before it starts.");
+      } else {
+        toast.success(
+          `Paid. ${event.name} is promoted from ${adDayLabel(booking.firstDay)}.`,
+        );
       }
-
-      toast.success("This event is now featured");
-      availabilityQuery.refetch();
+      router.push("/organizer/ads");
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Couldn't start featuring"));
+      toast.error(getApiErrorMessage(error, "Couldn't start the payment."));
+    } finally {
+      setFinishing(false);
     }
   };
 
-  if (eventQuery.isLoading || !event) {
-    return (
-      <div>
-        <Skeleton className="h-[400px] w-full rounded-[28px]" />
-      </div>
-    );
-  }
-
-  const capacity = event.expectedTickets || 0;
-  const sold = event.soldTickets || 0;
-  const remaining = event.remainingTickets ?? Math.max(0, capacity - sold);
-  const percent = capacity > 0 ? Math.round((sold / capacity) * 100) : 0;
-  const ticketPrice = event.ticketPriceNaira || 0;
-  const total = availability?.totalNaira ?? 0;
-  const breakEven =
-    ticketPrice > 0 ? Math.ceil(total / ticketPrice) : null;
-
   return (
     <div className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-start">
-      <div className="min-w-0 flex-1">
-        <h2 style={{ lineHeight: 1 }} className="text-[clamp(26px,2.6vw,34px)] font-extrabold tracking-[-0.035em]">
-          put it in front of <span className="text-primary">more people.</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-9">
+        <h2 className="text-4xl font-extrabold font-sans tracking-tighter">
+          {renewing ? "keep it in front of" : "put it in front of"}{" "}
+          <span className="text-primary">more people.</span>
         </h2>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          You are at {percent}% capacity.{" "}
-          {remaining.toLocaleString("en-NG")} tickets left.
-        </p>
 
-        <span className="mt-6 mb-2 block text-sm font-bold">
-          Where it shows
-        </span>
-        <div className="rounded-[24px] p-5" style={{ backgroundColor: POSTER_TONES.yellow.bg, color: POSTER_TONES.yellow.fg }}>
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2A220C] text-[#E6C56B]">
-              <Check className="h-3 w-3" strokeWidth={4} />
-            </span>
-            <div className="min-w-0">
-              <div className="text-[15px] font-bold">
-                Featured on the home feed
-              </div>
-              <p className="mt-1 text-[13px] leading-relaxed font-medium text-pretty opacity-80">
-                Top of the feed for everyone browsing events near you, above the
-                follow-based results.
-              </p>
-            </div>
+        <Step
+          title="Where it shows"
+          hint={onSale.length > 1 ? "Pick one, or both." : undefined}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {onSale.map((format) => {
+              const picked = formats.includes(format);
+              return (
+                <button
+                  key={format}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={picked}
+                  onClick={() => toggle(format)}
+                  className={cn(
+                    "flex cursor-pointer flex-col gap-2 rounded-[24px] border-[1.5px] p-5 text-left transition-colors",
+                    picked
+                      ? "border-foreground"
+                      : "border-border hover:border-foreground/50",
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-lg font-extrabold tracking-[-0.02em]">
+                      {FORMATS[format].title}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-6 w-6 items-center justify-center rounded-full",
+                        picked
+                          ? "bg-foreground text-background"
+                          : "border-[1.5px] border-border",
+                      )}
+                    >
+                      {picked ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={4} />
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="text-sm leading-relaxed text-pretty text-muted-foreground">
+                    {FORMATS[format].description}
+                  </span>
+                  <span className="mt-auto pt-1 text-[15px] font-bold tabular-nums">
+                    {formatKobo(priceOf(format, 1))} for a day
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <div aria-hidden="true" className="my-4 border-t-2 border-dashed border-current opacity-25" />
-          <div className="flex items-baseline justify-between">
-            <span className="text-[22px] font-extrabold tracking-[-0.03em] tabular-nums">
-              {formatNairaAmount(availability?.feePerDayNaira ?? 0)}
-              <span className="text-xs font-semibold"> / day</span>
-            </span>
-            <span className="text-[13px] font-semibold opacity-75 tabular-nums">
-              {availability
-                ? `${availability.availability.length - blockedDays.length} of ${availability.availability.length} days free`
-                : "checking availability"}
-            </span>
+        </Step>
+
+        <Step title="How long">
+          <div
+            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5"
+            role="radiogroup"
+            aria-label="How long"
+          >
+            {(optionFor(formats[0])?.prices ?? []).map(({ days: length }) => {
+              const picked = days === length;
+              const saving = Math.round(
+                (1 - totalFor(length) / (totalFor(1) * length)) * 100,
+              );
+              return (
+                <button
+                  key={length}
+                  type="button"
+                  role="radio"
+                  aria-checked={picked}
+                  disabled={pastEnd(length)}
+                  onClick={() => setDays(length)}
+                  className={cn(
+                    "flex cursor-pointer flex-col gap-0.5 rounded-[20px] border-[1.5px] px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                    picked
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border hover:border-foreground",
+                  )}
+                >
+                  <span className="text-[15px] font-bold">
+                    {daysLabel(length)}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-[13px] font-semibold tabular-nums",
+                      !picked && "text-muted-foreground",
+                    )}
+                  >
+                    {formatKobo(totalFor(length))}
+                    {saving > 0 ? `, ${saving}% off` : ""}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </Step>
 
-        <span className="mt-6 mb-2 block text-sm font-bold">
-          Start from
-        </span>
-        <OrganizerField
-          type="date"
-          value={startDate}
-          min={isoDate(new Date())}
-          onChange={(input) => setStartDate(input.target.value)}
-          aria-label="First day to feature this event"
-          className="w-full sm:max-w-[240px]"
-        />
+        <Step
+          title="Pick your days"
+          hint={
+            hasBanner && !reusing
+              ? "A new banner starts tomorrow at the soonest, so we have time to check it."
+              : "Bought after 6pm, it starts the next day, so you get full days."
+          }
+        >
+          <SlotCalendar
+            options={options.formats}
+            formats={formats}
+            start={start}
+            days={days}
+            earliest={earliest}
+            latest={oneOff ? eventEnds : undefined}
+            onPick={setPickedStart}
+          />
+        </Step>
 
-        <span className="mt-6 mb-2 block text-sm font-bold">
-          How long
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {DURATIONS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={days === option}
-              onClick={() => setDays(option)}
-              className={cn(
-                "inline-flex h-11 cursor-pointer items-center rounded-full border-[1.5px] px-4 text-sm font-semibold transition-colors",
-                days === option
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border text-foreground hover:border-foreground",
-              )}
-            >
-              {option} {option === 1 ? "day" : "days"}
-            </button>
-          ))}
-        </div>
-
-        {blockedDays.length > 0 ? (
-          <div className="mt-4 flex items-start gap-2.5 rounded-[18px] p-4" style={{ backgroundColor: POSTER_TONES.pink.bg, color: POSTER_TONES.pink.fg }}>
-            <TriangleAlert className="mt-px h-4 w-4 shrink-0" />
-            <p className="text-[13px] leading-relaxed font-semibold">
-              {blockedDays.length === 1
-                ? "One day in this run is already full."
-                : `${blockedDays.length} days in this run are already full.`}{" "}
-              Pick a different start date, or a shorter run.
-            </p>
-          </div>
-        ) : null}
-
-        <Card className={cn(PANEL, "mt-6 gap-0 py-0")}>
-          <div className="flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5">
-            <div className="text-[17px] leading-snug font-bold">
-              How it will look
-            </div>
-            <Badge variant="outline">Home feed</Badge>
-          </div>
-          <hr className="ticket-perforation" />
-          <div className="px-5 pt-4 pb-5 sm:px-6">
-            <div className="flex flex-row items-stretch overflow-hidden rounded-[22px] border-[1.5px] border-border">
-              <div className="flex w-24 shrink-0 items-center justify-center overflow-hidden bg-secondary text-muted-foreground">
-                {event.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={cloudinaryVariant(event.imageUrl, "thumb")}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Ticket className="h-6 w-6" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1 px-4 py-3.5">
-                <div className="flex items-center gap-2">
-                  <Badge variant="solid">
-                    <Megaphone className="h-3 w-3" />
-                    Featured
-                  </Badge>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {new Intl.DateTimeFormat("en-NG", {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                      hour: "numeric",
-                      minute: "2-digit",
-                      hour12: true,
-                    }).format(new Date(event.nextOccurrenceAt))}
+        {hasBanner ? (
+          <Step
+            title="Your banner"
+            hint="Twice as wide as it's tall. Keep the words big: most people see it on a phone."
+          >
+            {picker}
+            {reusing ? null : (
+              <details className="rounded-[20px] border-[1.5px] border-border px-5 py-4" open={!bannerUrl}>
+                <summary className="cursor-pointer text-[15px] font-bold">What we approve</summary>
+                <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+                  {options.guidelines.map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {bannerUrl ? (
+              <div className="flex flex-col gap-3">
+                <BannerFace
+                  banner={{
+                    eventId: event._id,
+                    imageUrl: bannerUrl,
+                    eventName: event.name,
+                    startsAt: event.nextOccurrenceAt ?? event.startsAt,
+                    venueName: null,
+                    city: event.state ?? "",
+                  }}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    size="sm"
+                    variant="line"
+                    loading={uploading}
+                    onClick={open}
+                  >
+                    Use another picture
+                  </Button>
+                  <span className="text-[13px] text-muted-foreground">
+                    {reusing
+                      ? "Already approved, so it runs again straight away."
+                      : "This is how people will see it."}
                   </span>
                 </div>
-                <div className="mt-2 truncate text-base font-bold">
-                  {event.name}
-                </div>
-                <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                  {event.address}
-                  {ticketPrice > 0
-                    ? ` · from ${formatNairaAmount(ticketPrice)}`
-                    : " · free"}
-                </div>
               </div>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      <div className="flex w-full flex-col gap-3 lg:sticky lg:top-20 lg:w-[392px] lg:shrink-0">
-        <Card className={cn(PANEL, "gap-0 py-0")}>
-          <div className="px-5 py-4.5">
-            <Eyebrow>Featured on the home feed</Eyebrow>
-            {availabilityQuery.isLoading ? (
-              <Skeleton className="mt-2 h-9 w-40" />
             ) : (
-              <div className="mt-1.5 text-[44px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
-                {formatNairaAmount(total)}
-              </div>
-            )}
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {days} {days === 1 ? "day" : "days"}, starting when payment clears
-            </div>
-          </div>
-          <hr className="ticket-perforation" />
-          <div className="flex flex-col gap-2.5 px-5 py-4 sm:px-6 sm:py-5">
-            <div className="flex justify-between text-[13px]">
-              <span className="text-muted-foreground">Per day</span>
-              <span className="font-semibold tabular-nums">
-                {formatNairaAmount(availability?.feePerDayNaira ?? 0)}
-              </span>
-            </div>
-            <div className="flex justify-between text-[13px]">
-              <span className="text-muted-foreground">Days available</span>
-              <span className="font-semibold tabular-nums">
-                {(availability?.availability.length ?? 0) - blockedDays.length} of{" "}
-                {availability?.availability.length ?? days}
-              </span>
-            </div>
-            {breakEven !== null ? (
-              <div className="flex justify-between text-[13px]">
-                <span className="text-muted-foreground">Pays for itself at</span>
-                <span className="font-semibold tabular-nums">
-                  {breakEven} {breakEven === 1 ? "ticket" : "tickets"}
+              <button
+                type="button"
+                onClick={open}
+                disabled={uploading}
+                className="flex aspect-[2/1] w-full max-w-[560px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[28px] border-[1.5px] border-dashed border-border text-[15px] font-bold transition-colors hover:border-foreground disabled:cursor-wait"
+              >
+                {uploading ? (
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-6 w-6" />
+                )}
+                {uploading ? "Uploading…" : "Add your picture"}
+                <span className="text-[13px] font-normal text-muted-foreground">
+                  At least 1,000 by 500 pixels
                 </span>
-              </div>
-            ) : null}
-          </div>
-          <div className="border-t-[1.5px] border-border px-5 py-4 sm:px-6 sm:py-5">
-            <Button
-              variant="ink"
-              size="lg"
-              className="w-full"
-              onClick={promote}
-              loading={initialize.isPending || verify.isPending}
-              disabled={
-                availabilityQuery.isLoading ||
-                !availability?.allAvailable ||
-                event.status !== "published"
-              }
-            >
-              {total > 0 ? `Pay ${formatNairaAmount(total)}` : "Feature this event"}
-            </Button>
-            <p className="mt-2.5 text-center text-[11px] leading-relaxed text-muted-foreground">
-              {event.status !== "published"
-                ? "Publish this event before featuring it."
-                : "Charged once. Featuring stops at the end of the run and never renews on its own."}
-            </p>
-          </div>
-        </Card>
+              </button>
+            )}
+          </Step>
+        ) : null}
 
-        <p className="flex items-start gap-2.5 px-2 text-[13px] leading-relaxed text-pretty text-muted-foreground">
-          <TrendingUp className="mt-0.5 h-4 w-4 shrink-0" />
-          Featured events sit above the follow-based feed for everyone browsing in your area.
-        </p>
+        {formats.includes("featured") ? (
+          <Step title="How featured looks">
+            <div className="w-full max-w-[380px]">
+              <EventPoster
+                seed={event._id}
+                title={event.name}
+                imageUrl={event.imageUrl}
+                className="aspect-[4/3.4] w-full"
+                titleClassName="text-[clamp(28px,3vw,40px)]"
+                badge={<PromotedBadge />}
+              />
+              <p className="mt-3 text-lg font-bold tracking-[-0.01em]">{event.name}</p>
+            </div>
+          </Step>
+        ) : null}
       </div>
+
+      <Panel className="w-full lg:sticky lg:top-6 lg:w-[380px] lg:shrink-0">
+        <PanelHeader
+          title={event.name}
+          description={adRunLabel(start, lastDay)}
+        />
+        <div className="flex flex-col gap-2.5 border-t-[1.5px] border-border px-5 py-4 sm:px-6">
+          {formats.map((format) => (
+            <div
+              key={format}
+              className="flex items-baseline justify-between gap-4 text-[15px]"
+            >
+              <span className="text-muted-foreground">
+                {FORMATS[format].title}, {daysLabel(days)}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {formatKobo(priceOf(format, days))}
+              </span>
+            </div>
+          ))}
+          <div className="mt-1 flex items-baseline justify-between gap-4">
+            <span className="text-[15px] font-bold">Total</span>
+            <span className="text-[32px] font-extrabold tracking-[-0.035em] tabular-nums">
+              {formatKobo(total)}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-3 border-t-[1.5px] border-border px-5 py-5 sm:px-6">
+          {problems.length ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-1.5 rounded-[18px] p-4 text-[13px] leading-relaxed font-semibold"
+              style={{
+                backgroundColor: POSTER_TONES.pink.bg,
+                color: POSTER_TONES.pink.fg,
+              }}
+            >
+              {problems.map((problem) => (
+                <p key={problem} className="flex items-start gap-2">
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                  />
+                  {problem}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          <Button
+            variant="ink"
+            size="lg"
+            className="w-full"
+            loading={promote.isPending || finishing}
+            disabled={
+              !live ||
+              problems.length > 0 ||
+              missingPicture ||
+              optionsQuery.isPlaceholderData ||
+              !total
+            }
+            onClick={() => void buy()}
+          >
+            Pay {formatKobo(total)}
+          </Button>
+          <p className="text-center text-[13px] leading-relaxed text-pretty text-muted-foreground">
+            {!live
+              ? "Publish this event before promoting it."
+              : missingPicture
+                ? "Add your banner's picture first."
+                : hasBanner && !reusing
+                  ? "If we can't run your banner, you can send another picture or get your money back."
+                  : Number.isFinite(fewest) && fewest > 0 && fewest <= 3
+                    ? `Only ${fewest} ${fewest === 1 ? "place" : "places"} left for these days.`
+                    : "One payment. It stops by itself at the end."}
+          </p>
+        </div>
+      </Panel>
       {payDialogs}
     </div>
   );
 };
 
-export default PromotePage;
+const PromotePage = () => {
+  const { eventId } = useParams<{ eventId: string }>();
+  const renewId = useSearchParams().get("renew");
+  const eventQuery = useOrganizerEvent(eventId);
+  const optionsQuery = useAdOptions(lagosToday());
+  const myAdsQuery = useMyAds();
+  const event = eventQuery.data?.event;
+  const failed = [
+    eventQuery,
+    optionsQuery,
+    ...(renewId ? [myAdsQuery] : []),
+  ].find((query) => query.isError);
+
+  if (failed) {
+    return (
+      <Panel>
+        <ErrorState
+          message={getApiErrorMessage(failed.error, "Couldn't load this page.")}
+          onRetry={() => void failed.refetch()}
+        />
+      </Panel>
+    );
+  }
+  if (!event || !optionsQuery.data || (renewId && !myAdsQuery.data)) {
+    return <Skeleton className="h-[400px] w-full rounded-[28px]" />;
+  }
+  const renewing = myAdsQuery.data?.find(
+    (ad) => ad.id === renewId && ad.eventId === eventId && ad.canRenew,
+  );
+  return (
+    <PromoteForm
+      key={renewing?.id ?? "new"}
+      event={event}
+      options={optionsQuery.data}
+      renewing={renewing}
+    />
+  );
+};
+
+const PromotePageWithParams = () => (
+  <Suspense fallback={<Skeleton className="h-[400px] w-full rounded-[28px]" />}>
+    <PromotePage />
+  </Suspense>
+);
+
+export default PromotePageWithParams;

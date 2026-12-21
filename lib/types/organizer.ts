@@ -151,35 +151,6 @@ export interface EventRatingsResponse extends PaginatedResponse<EventRatingApi> 
   myRating: { rating: number; review?: string; updatedAt: string } | null;
 }
 
-/* --- featuring (promote) --- */
-
-export interface FeatureAvailabilityDay {
-  date: string;
-  reserved: number;
-  remaining: number;
-}
-
-export interface FeatureAvailabilityResponse {
-  availability: FeatureAvailabilityDay[];
-  allAvailable: boolean;
-  feePerDayNaira: number;
-  totalNaira: number;
-}
-
-export interface InitializeEventFeatureResponse {
-  requiresPayment: boolean;
-  payment: {
-    reference: string;
-    authorizationUrl: string;
-    accessCode: string;
-  } | null;
-  paymentAttemptId: string | null;
-  dates: string[];
-  feePerDayNaira: number;
-  totalNaira: number;
-  slotIds: string[];
-}
-
 /* --- door check-in --- */
 
 export interface TicketCheckInPayload {

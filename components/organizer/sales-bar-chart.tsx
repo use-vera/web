@@ -13,10 +13,15 @@ export const SalesBarChart = ({
   points,
   height = 170,
   labelEvery = 1,
+  noun = ["ticket", "tickets"],
+  emptyText = "No sales in this window yet.",
 }: {
   points: SeriesPoint[];
   height?: number;
   labelEvery?: number;
+  /** What a bar counts, one and many. */
+  noun?: [string, string];
+  emptyText?: string;
 }) => {
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
@@ -33,13 +38,13 @@ export const SalesBarChart = ({
         className="flex items-center justify-center rounded-[20px] bg-secondary text-sm font-semibold text-muted-foreground"
         style={{ height }}
       >
-        No sales in this window yet.
+        {emptyText}
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="pt-5">
       <div className="relative flex items-end gap-1 sm:gap-1.5" style={{ height }}>
         {points.map((point) => {
           const isActive = activeKey === point.key;
@@ -58,21 +63,25 @@ export const SalesBarChart = ({
                   className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max -translate-x-1/2 rounded-2xl bg-foreground px-3 py-2 text-background"
                 >
                   <div className="text-xs font-semibold tabular-nums">
-                    {point.value} {point.value === 1 ? "ticket" : "tickets"}
+                    {point.value.toLocaleString("en-NG")} {point.value === 1 ? noun[0] : noun[1]}
                   </div>
                   <div className="text-[11px] opacity-70">{point.fullLabel}</div>
                 </div>
               ) : null}
 
               {isPeak && !isActive ? (
-                <span className="mb-1 text-center text-[11px] font-semibold text-muted-foreground tabular-nums">
-                  {point.value}
+                /* Over the bar, not above it in the column, where it would push the tallest bar down. */
+                <span
+                  className="absolute inset-x-0 mb-1 text-center text-[11px] font-semibold text-muted-foreground tabular-nums"
+                  style={{ bottom: `${(point.value / max) * 100}%` }}
+                >
+                  {point.value.toLocaleString("en-NG")}
                 </span>
               ) : null}
 
               <button
                 type="button"
-                aria-label={`${point.fullLabel}: ${point.value} tickets`}
+                aria-label={`${point.fullLabel}: ${point.value} ${noun[1]}`}
                 onFocus={() => setActiveKey(point.key)}
                 onBlur={() => setActiveKey(null)}
                 className={cn(

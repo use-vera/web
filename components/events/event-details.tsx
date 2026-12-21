@@ -1,5 +1,6 @@
 "use client";
 
+import { cloudinaryVariant } from "@/lib/cloudinary";
 import { LocationMap } from "@/components/location-map";
 import Badge from "@/components/ui/badge";
 import { formatNairaAmount } from "@/lib/format-currency";
@@ -297,7 +298,7 @@ export const EventDetails = ({
               {organizer.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={organizer.avatarUrl}
+                  src={cloudinaryVariant(organizer.avatarUrl, "thumb")}
                   alt=""
                   className="h-full w-full object-cover"
                 />

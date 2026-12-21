@@ -1,12 +1,10 @@
 "use client";
 
-import PromotedBadge from "@/components/ads/promoted-badge";
-import { dayLabel, shortWhen } from "@/components/vera/event-format";
-import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
+import BannerFace from "@/components/ads/banner-face";
 import { countClick } from "@/lib/ads/seen-queue";
 import { useBanners, useCountView, useOnScreen } from "@/lib/hooks/use-ads";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -57,9 +55,6 @@ const Banners = ({
   const count = banners.length;
   const shown = index % count;
   const banner = banners[shown];
-  /* Cream is the page's own colour, so those go dark instead of disappearing. */
-  const tone = toneFor(banner.eventId);
-  const colours = POSTER_TONES[tone === "cream" ? "ink" : tone];
   const moving = count > 1 && !paused && !reducedMotion;
   useCountView(banner.adId, "banner", visible);
 
@@ -79,36 +74,8 @@ const Banners = ({
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <Link
-        href={`/events/${banner.eventId}`}
-        onClick={() => countClick(banner.adId, "banner")}
-        className="group grid overflow-hidden rounded-[32px] md:grid-cols-[1.7fr_1fr]"
-        style={{ backgroundColor: colours.bg, color: colours.fg }}
-      >
-        <span className="relative block aspect-[2/1] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves it. */}
-          <img key={banner.adId} src={banner.imageUrl} alt="" className="h-full w-full object-cover" />
-        </span>
-        <span className="flex min-w-0 flex-col justify-between gap-5 p-[clamp(18px,2.6vw,34px)]">
-          <span className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-            {[dayLabel(banner.startsAt), shortWhen(banner.startsAt).split(" ")[1]].filter(Boolean).join(", ")}
-            {/* Beside the words, never over the artwork. */}
-            <PromotedBadge colours={{ bg: colours.fg, fg: colours.bg }} />
-          </span>
-          <span className="flex flex-col gap-2">
-            <span
-              style={{ lineHeight: 0.95 }}
-              className="line-clamp-3 text-[clamp(26px,3.2vw,46px)] font-extrabold break-words"
-            >
-              {banner.eventName}
-            </span>
-            <span className="text-[15px] font-semibold">{banner.venueName || banner.city}</span>
-          </span>
-          <span className="flex items-center gap-2 text-[15px] font-bold">
-            See the event
-            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </span>
-        </span>
+      <Link href={`/events/${banner.eventId}`} onClick={() => countClick(banner.adId, "banner", banner.eventId)} className="group block">
+        <BannerFace banner={banner} />
       </Link>
 
       {count > 1 ? (

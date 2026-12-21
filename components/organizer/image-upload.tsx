@@ -1,5 +1,6 @@
 "use client";
 
+import { cloudinaryVariant } from "@/lib/cloudinary";
 import { ImageCropper } from "@/components/organizer/image-cropper";
 import Button from "@/components/ui/button";
 import { getApiErrorMessage } from "@/lib/api/error-message";
@@ -92,7 +93,7 @@ export const ImageUpload = ({
         <div className="relative overflow-hidden rounded-[24px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={value}
+            src={cloudinaryVariant(value, "hero")}
             alt="Event cover"
             className="aspect-[16/9] w-full object-cover"
           />

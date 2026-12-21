@@ -1,5 +1,6 @@
 "use client";
 
+import { cloudinaryVariant } from "@/lib/cloudinary";
 import { MenuLabel, MenuTile } from "@/components/header-menu";
 import { OrganizerField, OrganizerTextarea } from "@/components/organizer/organizer-field";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -99,7 +100,7 @@ const AvatarUpload = ({
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="h-full w-full object-cover" />
+          <img src={cloudinaryVariant(value, "thumb")} alt="" className="h-full w-full object-cover" />
         ) : (
           name
             .split(" ")

@@ -1,3 +1,4 @@
+import { noteArrival } from "@/lib/ads/arrivals";
 import { adService } from "@/lib/services/ad.service";
 import type { AdFormat, SeenAd } from "@/lib/types/ads";
 
@@ -42,7 +43,8 @@ export const countView = (adId: string, format: AdFormat) => {
 };
 
 /** A click leaves the page, so it's sent at once. */
-export const countClick = (adId: string, format: AdFormat) => {
+export const countClick = (adId: string, format: AdFormat, eventId: string) => {
+  noteArrival(eventId, adId, format);
   add(adId, format, "clicks");
   send();
 };

@@ -12,6 +12,7 @@ import Button from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hostOf, placeOf } from "@/components/vera/event-format";
 import EventPoster from "@/components/vera/event-poster";
+import { useAdVisit } from "@/lib/hooks/use-ads";
 import { useSession } from "@/lib/hooks/use-auth";
 import { useEvent } from "@/lib/hooks/use-events";
 import { useResaleMarketplace } from "@/lib/hooks/use-resale";
@@ -36,6 +37,7 @@ const EventPage = () => {
   const marketplaceQuery = useResaleMarketplace(eventId, 1, signedIn);
 
   const event = eventQuery.data?.event;
+  useAdVisit(eventId, event && !session.isLoading ? (session.data?.user?._id ?? "") : undefined);
   const listings = marketplaceQuery.data?.items ?? [];
   const resaleCount = marketplaceQuery.data?.totalItems ?? 0;
 

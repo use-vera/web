@@ -1,4 +1,3 @@
-import type { PayWith } from "@/lib/types/payments";
 import { organizerService } from "@/lib/services/organizer.service";
 import {
   type CreateEventExportPayload,
@@ -264,22 +263,6 @@ export const useEventExportPreview = (
     queryFn: () =>
       organizerService.getEventExportPreview(eventId, exportId as string),
     enabled: Boolean(eventId && exportId),
-  });
-
-export const useFeatureAvailability = (startDate: string, days: number) =>
-  useQuery({
-    queryKey: organizerKeys.featureAvailability(startDate, days),
-    queryFn: () => organizerService.getFeatureAvailability({ startDate, days }),
-    enabled: Boolean(startDate && days > 0),
-  });
-
-export const useInitializeEventFeature = (eventId: string) =>
-  useMutation({
-    mutationFn: (payload: {
-      startDate: string;
-      days: number;
-      payWith?: PayWith;
-    }) => organizerService.initializeEventFeature(eventId, payload),
   });
 
 export const useVerifyEventFeature = () =>

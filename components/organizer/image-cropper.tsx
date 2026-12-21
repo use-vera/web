@@ -7,7 +7,6 @@ import { Loader2, Minus, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
 const OUTPUT_WIDTH = 1600;
-const OUTPUT_HEIGHT = Math.round(OUTPUT_WIDTH / COVER_ASPECT);
 const MAX_ZOOM = 4;
 
 interface Loaded {
@@ -17,7 +16,7 @@ interface Loaded {
 }
 
 /**
- * Crops to a fixed 16:9 before upload, so the organizer sees the framing
+ * Crops to a fixed shape (16:9 for a cover) before upload, so the organizer sees the framing
  * everyone else will get. Cropping only at render is why one cover looked
  * right on the web and wrong in the app, each surface guessed differently.
  *
@@ -30,13 +29,19 @@ export const ImageCropper = ({
   onCancel,
   onCropped,
   isUploading,
+  aspect = COVER_ASPECT,
+  title = "Position the cover",
 }: {
   /** Object URL for the chosen file. The caller owns and revokes it. */
   src: string | null;
   onCancel: () => void;
   onCropped: (dataUri: string) => void;
   isUploading: boolean;
+  /** Width over height. An event cover unless said otherwise. */
+  aspect?: number;
+  title?: string;
 }) => {
+  const outputHeight = Math.round(OUTPUT_WIDTH / aspect);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [zoom, setZoom] = useState(1);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
@@ -52,11 +57,11 @@ export const ImageCropper = ({
     setOrigin({ x: 0, y: 0 });
   };
 
-  /* The largest 16:9 rectangle the image can give, shrunk by the zoom. */
+  /* The largest rectangle of that shape the image can give, shrunk by the zoom. */
   const cropWidth = loaded
-    ? Math.min(loaded.width, loaded.height * COVER_ASPECT) / zoom
+    ? Math.min(loaded.width, loaded.height * aspect) / zoom
     : 0;
-  const cropHeight = cropWidth / COVER_ASPECT;
+  const cropHeight = cropWidth / aspect;
   const maxX = loaded ? Math.max(0, loaded.width - cropWidth) : 0;
   const maxY = loaded ? Math.max(0, loaded.height - cropHeight) : 0;
 
@@ -69,8 +74,8 @@ export const ImageCropper = ({
     const element = event.currentTarget;
     const width = element.naturalWidth;
     const height = element.naturalHeight;
-    const initialCropWidth = Math.min(width, height * COVER_ASPECT);
-    const initialCropHeight = initialCropWidth / COVER_ASPECT;
+    const initialCropWidth = Math.min(width, height * aspect);
+    const initialCropHeight = initialCropWidth / aspect;
 
     setLoaded({ element, width, height });
     setZoom(1);
@@ -90,8 +95,8 @@ export const ImageCropper = ({
     }
 
     const nextCropWidth =
-      Math.min(loaded.width, loaded.height * COVER_ASPECT) / clampedZoom;
-    const nextCropHeight = nextCropWidth / COVER_ASPECT;
+      Math.min(loaded.width, loaded.height * aspect) / clampedZoom;
+    const nextCropHeight = nextCropWidth / aspect;
 
     /* Zoom about the centre of what is currently framed. */
     const centreX = origin.x + cropWidth / 2;
@@ -117,7 +122,7 @@ export const ImageCropper = ({
 
     const canvas = document.createElement("canvas");
     canvas.width = OUTPUT_WIDTH;
-    canvas.height = OUTPUT_HEIGHT;
+    canvas.height = outputHeight;
 
     const context = canvas.getContext("2d");
 
@@ -134,7 +139,7 @@ export const ImageCropper = ({
       0,
       0,
       OUTPUT_WIDTH,
-      OUTPUT_HEIGHT,
+      outputHeight,
     );
 
     onCropped(canvas.toDataURL("image/jpeg", 0.85));
@@ -158,7 +163,7 @@ export const ImageCropper = ({
       <DialogContent showClose={false} className="max-w-[540px] p-0">
         <div className="p-4 sm:p-6">
           <h2 className="text-lg font-bold tracking-[-0.01em]">
-            Position the cover
+            {title}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Anything outside the frame is cropped. This is what people see on
@@ -167,7 +172,7 @@ export const ImageCropper = ({
 
           <div
             className="relative mt-5 w-full touch-none overflow-hidden rounded-[20px] bg-secondary select-none"
-            style={{ aspectRatio: String(COVER_ASPECT) }}
+            style={{ aspectRatio: String(aspect) }}
             onPointerDown={(event) => {
               if (!loaded) {
                 return;
@@ -265,7 +270,7 @@ export const ImageCropper = ({
 
           <p className="mt-2 text-xs text-muted-foreground tabular-nums">
             Drag to reposition &middot; saved at {OUTPUT_WIDTH}&times;
-            {OUTPUT_HEIGHT}
+            {outputHeight}
           </p>
 
           <div className="mt-6 flex justify-end gap-2.5">
