@@ -79,7 +79,9 @@ export const toPurchase = (order: OrderV2, platformFeePercent: number, feeMode: 
   const base = order.unitPrice.baseKobo * order.quantity;
   const fee = order.unitPrice.feeKobo * order.quantity;
   return {
-    requiresPayment: order.status === "pending" && Boolean(order.payment?.authorizationUrl),
+    /* Pending with nowhere to pay is a saved card Paystack hasn't answered
+       for: not bought until it's verified, and never to be paid again. */
+    requiresPayment: order.status === "pending",
     ticket: { _id: order.id, ticketCode: "", barcodeValue: "", status: ticketStatus(order) },
     ticketIds: order.ticketIds,
     purchaseBatchId: order.id,

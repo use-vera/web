@@ -214,7 +214,7 @@ export interface ResaleListingV2 {
 
 /** GET /v2/events/{id}/resale: a ticket for sale, as a buyer sees it. */
 export interface MarketListingV2 extends ResaleListingV2 {
-  myBid: { amountKobo: number; status: string } | null;
+  myBid: { amountKobo: number; buyerPaysKobo: number; status: string } | null;
   reservedUntil: string | null;
 }
 

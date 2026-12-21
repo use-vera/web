@@ -31,6 +31,12 @@ export const listingToTicket = (eventId: string, listing: MarketListingV2): Even
   /* The asking price; the buyer also pays Vera's fee at checkout. */
   resaleStatus: listing.myBid?.status === "accepted" ? "offer-accepted" : "listed",
   resalePriceNaira: toNaira(listing.priceKobo),
+  /* An accepted offer is paid at the offer, not the asking price. */
+  resaleCheckoutNaira: toNaira(
+    listing.myBid?.status === "accepted" && Date.parse(listing.reservedUntil ?? "") > Date.now()
+      ? listing.myBid.buyerPaysKobo
+      : listing.buyerPaysKobo,
+  ),
   resaleQuantity: 1,
   resaleAllowBids: listing.allowsBids && !listing.mine,
   resaleListedAt: listing.listedAt,

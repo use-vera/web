@@ -28,9 +28,11 @@ import {
   useInitializeTicketUpgrade,
   useMyTickets,
   useTicketUpgradeOptions,
+  useCancelOrder,
   useVerifyTicketPayment,
 } from "@/lib/hooks/use-tickets";
 import { googleMapsDirectionsUrl } from "@/lib/maps";
+import { usePay } from "@/components/payments/use-pay";
 import { TicketUpgradeDialog } from "@/components/tickets/upgrade-dialog";
 import { getResaleUnlock } from "@/lib/resale-unlock";
 import { cn } from "@/lib/utils";
@@ -89,6 +91,55 @@ const TicketDetailPage = () => {
   /* Kept separate from the mutation's own pending state: the wait that
      matters to the buyer is the verify after the popup closes. */
   const [upgrading, setUpgrading] = useState(false);
+  const { pay, payDialogs } = usePay();
+  const cancelOrder = useCancelOrder();
+
+  const startUpgrade = async (ticketCategoryId: string) => {
+    const option = upgradeOptionsQuery.data?.options.find(
+      (item) => item._id === ticketCategoryId,
+    );
+
+    setUpgradeOpen(false);
+    setUpgrading(true);
+
+    try {
+      const result = await pay({
+        amountKobo: Math.round((option?.differenceNaira ?? 0) * 100),
+        start: (payWith) => upgrade.mutateAsync({ ticketCategoryId, payWith }),
+        payUrl: (started) => started.payment?.authorizationUrl,
+        onGiveUp: (started) => cancelOrder.mutate(started.ticket._id),
+      });
+
+      if (!result) {
+        /* Back to the choice they came from. */
+        setUpgradeOpen(true);
+        return;
+      }
+
+      if (result.requiresPayment) {
+        try {
+          /* v2 verifies the upgrade's order, not the ticket. */
+          await verify.mutateAsync({
+            ticketId: result.ticket._id,
+            reference: result.payment?.reference,
+          });
+        } catch {
+          toast.message("We could not confirm that yet", {
+            description: "If you were charged, your ticket will update shortly.",
+          });
+          return;
+        }
+      }
+
+      await ticketsQuery.refetch();
+      toast.success("You have been upgraded. Your ticket carries a new code.");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't start the upgrade"));
+      setUpgradeOpen(true);
+    } finally {
+      setUpgrading(false);
+    }
+  };
 
   const isListed = ticket?.resaleStatus === "listed";
   const bidsQuery = useResaleBids(ticketId, Boolean(isListed));
@@ -557,67 +608,9 @@ const TicketDetailPage = () => {
         data={upgradeOptionsQuery.data}
         isLoading={upgradeOptionsQuery.isLoading}
         isSubmitting={upgrade.isPending || upgrading}
-        onUpgrade={async (ticketCategoryId) => {
-          try {
-            const result = await upgrade.mutateAsync({
-              ticketCategoryId,
-              callbackUrl: `${window.location.origin}/checkout/callback`,
-            });
-
-            if (result.requiresPayment && result.payment?.authorizationUrl) {
-              setUpgradeOpen(false);
-
-              /* A popup, not a navigation: the callback page closes itself and
-                 expects the original window to still be here to finish up.
-                 Navigating away strands the buyer on "you can close this tab". */
-              const popup = window.open(
-                result.payment.authorizationUrl,
-                "vera-upgrade",
-                "width=480,height=720",
-              );
-
-              const pollClosed = window.setInterval(() => {
-                if (popup && !popup.closed) {
-                  return;
-                }
-
-                window.clearInterval(pollClosed);
-                setUpgrading(true);
-
-                void verify
-                  .mutateAsync({
-                    /* v2 verifies the upgrade's order, not the ticket. */
-                    ticketId: result.ticket._id,
-                    reference: result.payment?.reference,
-                  })
-                  .then(() => ticketsQuery.refetch())
-                  .then(() =>
-                    toast.success(
-                      "You have been upgraded. Your ticket carries a new code.",
-                    ),
-                  )
-                  .catch(() =>
-                    toast.message("We could not confirm that yet", {
-                      description:
-                        "If you were charged, your ticket will update shortly.",
-                    }),
-                  )
-                  .finally(() => setUpgrading(false));
-              }, 700);
-
-              return;
-            }
-
-            toast.success("You have been upgraded. Your ticket carries a new code.");
-            setUpgradeOpen(false);
-            void ticketsQuery.refetch();
-          } catch (error) {
-            /* The dialog stays open so the reason sits next to the choice. */
-            toast.error(getApiErrorMessage(error, "Couldn't start the upgrade"));
-          }
-        }}
+        onUpgrade={(ticketCategoryId) => void startUpgrade(ticketCategoryId)}
       />
-
+      {payDialogs}
     </div>
   );
 };

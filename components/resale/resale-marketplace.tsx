@@ -4,6 +4,7 @@ import {
   EmptyState,
   ErrorState,
 } from "@/components/organizer/organizer-primitives";
+import { usePay } from "@/components/payments/use-pay";
 import { ReservedForYou } from "@/components/resale/reserved-for-you";
 import { AmountField } from "@/components/organizer/amount-field";
 import Badge from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import {
   usePlaceBid,
   useVerifyResalePurchase,
 } from "@/lib/hooks/use-resale";
+import { useCancelOrder } from "@/lib/hooks/use-tickets";
 import { type EventTicketApi } from "@/lib/types/organizer";
 import { Check, Clock, Ticket, TrendingUp } from "lucide-react";
 import { useState } from "react";
@@ -133,56 +135,43 @@ export const ResaleMarketplace = ({
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const initialize = useInitializeResalePurchase();
   const verify = useVerifyResalePurchase();
+  const { pay, payDialogs } = usePay();
+  const cancelOrder = useCancelOrder();
 
-  /* Same popup-and-verify shape the primary ticket purchase uses. */
   const buy = async (ticket: EventTicketApi) => {
     setBuyingId(ticket._id);
 
     try {
-      const session = await initialize.mutateAsync({
-        ticketId: ticket._id,
-        callbackUrl: `${window.location.origin}/checkout/callback`,
+      const session = await pay({
+        amountKobo: Math.round((ticket.resaleCheckoutNaira ?? 0) * 100),
+        start: (payWith) =>
+          initialize.mutateAsync({ ticketId: ticket._id, payWith }),
+        payUrl: (started) => started.payment?.authorizationUrl,
+        onGiveUp: (started) => {
+          if (started.paymentAttemptId) {
+            cancelOrder.mutate(started.paymentAttemptId);
+          }
+        },
       });
 
-      const authorizationUrl = session.payment?.authorizationUrl;
-
-      if (!authorizationUrl) {
-        toast.error("Couldn't start checkout");
-        setBuyingId(null);
+      if (!session) {
         return;
       }
 
-      const popup = window.open(
-        authorizationUrl,
-        "_blank",
-        "width=480,height=720",
-      );
+      if (session.requiresPayment) {
+        await verify.mutateAsync({
+          ticketId: ticket._id,
+          reference: session.payment?.reference,
+          paymentAttemptId: session.paymentAttemptId ?? undefined,
+        });
+      }
 
-      const poll = window.setInterval(() => {
-        if (popup?.closed) {
-          window.clearInterval(poll);
-
-          verify
-            .mutateAsync({
-              ticketId: ticket._id,
-              reference: session.payment?.reference,
-              paymentAttemptId: session.paymentAttemptId ?? undefined,
-            })
-            .then(() => {
-              toast.success("Ticket is yours. Check My tickets");
-              onRetry();
-            })
-            .catch((error) =>
-              toast.error(
-                getApiErrorMessage(error, "We couldn't confirm that payment"),
-              ),
-            )
-            .finally(() => setBuyingId(null));
-        }
-      }, 700);
+      toast.success("Ticket is yours. Check My tickets");
+      onRetry();
     } catch (error) {
+      toast.error(getApiErrorMessage(error, "Couldn't finish that payment"));
+    } finally {
       setBuyingId(null);
-      toast.error(getApiErrorMessage(error, "Couldn't start checkout"));
     }
   };
 
@@ -224,6 +213,7 @@ export const ResaleMarketplace = ({
         ceiling={ceiling}
         onClose={() => setBidTarget(null)}
       />
+      {payDialogs}
 
       {reserved.length > 0 ? (
         <div className="mb-3.5 flex flex-col gap-3">

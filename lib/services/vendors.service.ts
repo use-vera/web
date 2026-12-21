@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import clientHttp from "@/lib/api/client-http";
 import { isAxiosError } from "axios";
 import type {
@@ -82,7 +83,7 @@ export const vendorsService = {
 
   myStalls: async () => data(await clientHttp.get<ApiEnvelope<{ items: StallSummary[] }>>("/vendor/stalls")).items,
   myStall: async (stallId: string) => data(await clientHttp.get<ApiEnvelope<{ stall: Stall }>>(`/vendor/stalls/${stallId}`)).stall,
-  vendorAct: async (stallId: string, action: "accept" | "decline" | "withdraw" | "pay" | "verify", input: { reason?: string } = {}) =>
+  vendorAct: async (stallId: string, action: "accept" | "decline" | "withdraw" | "pay" | "verify", input: { reason?: string; payWith?: PayWith } = {}) =>
     data(await clientHttp.post<ApiEnvelope<{ stall: Stall }>>(`/vendor/stalls/${stallId}/${action}`, input)).stall,
 
   openEvents: async () => data(await clientHttp.get<ApiEnvelope<{ items: OpenEvent[] }>>("/vendor/events")).items,

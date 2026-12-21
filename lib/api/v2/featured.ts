@@ -35,7 +35,8 @@ export const toFeatureCheckout = (booking: FeaturedBookingV2): InitializeEventFe
     return day.toISOString().slice(0, 10);
   });
   return {
-    requiresPayment: Boolean(booking.authorizationUrl),
+    /* Pending with no page is a saved card Paystack hasn't answered for. */
+    requiresPayment: booking.status === "pending",
     payment: booking.authorizationUrl
       ? { reference: booking.reference, authorizationUrl: booking.authorizationUrl, accessCode: "" }
       : null,

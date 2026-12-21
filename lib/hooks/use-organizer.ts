@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import { organizerService } from "@/lib/services/organizer.service";
 import {
   type CreateEventExportPayload,
@@ -277,6 +278,12 @@ export const useInitializeEventFeature = (eventId: string) =>
     mutationFn: (payload: {
       startDate: string;
       days: number;
-      callbackUrl?: string;
+      payWith?: PayWith;
     }) => organizerService.initializeEventFeature(eventId, payload),
+  });
+
+export const useVerifyEventFeature = () =>
+  useMutation({
+    mutationFn: (paymentAttemptId: string) =>
+      organizerService.verifyEventFeature(paymentAttemptId),
   });

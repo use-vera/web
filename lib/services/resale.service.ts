@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import clientHttp from "@/lib/api/client-http";
 import { type PaginatedResponse } from "@/lib/types/event";
 import { type CheckoutSessionResponse } from "@/lib/types/money";
@@ -79,12 +80,12 @@ export const resaleService = {
 
   initializePurchase: async (
     ticketId: string,
-    callbackUrl?: string,
+    payWith?: PayWith,
   ): Promise<CheckoutSessionResponse> =>
     unwrap(
       await clientHttp.post<ApiEnvelope<CheckoutSessionResponse>>(
         `/tickets/${ticketId}/resale-purchase/initialize`,
-        { callbackUrl },
+        { payWith },
       ),
     ),
 

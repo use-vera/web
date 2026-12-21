@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import { resaleService } from "@/lib/services/resale.service";
 import { type CreateResalePayload } from "@/lib/types/organizer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,11 +77,11 @@ export const useInitializeResalePurchase = () =>
   useMutation({
     mutationFn: ({
       ticketId,
-      callbackUrl,
+      payWith,
     }: {
       ticketId: string;
-      callbackUrl?: string;
-    }) => resaleService.initializePurchase(ticketId, callbackUrl),
+      payWith?: PayWith;
+    }) => resaleService.initializePurchase(ticketId, payWith),
   });
 
 export const useVerifyResalePurchase = () => {

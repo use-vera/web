@@ -21,6 +21,15 @@ export const formatNairaAmount = (amountNaira: number) =>
     maximumFractionDigits: 0,
   }).format(amountNaira);
 
+/** To the kobo, for an amount about to be charged: ₦5,350, ₦116.65. */
+export const formatKobo = (amountKobo: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: amountKobo % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(amountKobo / 100);
+
 /** Compact form for dashboard tiles: ₦6.2M, ₦645K, ₦900. */
 export const formatNairaCompact = (amountNaira: number) => {
   const abs = Math.abs(amountNaira);

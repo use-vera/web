@@ -1,5 +1,6 @@
 import { proxy, readBody } from "@/lib/api/organizer-proxy";
 import { badRequest } from "@/lib/api/route-helpers";
+import { payWithFrom } from "@/lib/api/v2/pay-with";
 import { NextRequest } from "next/server";
 
 /* What a vendor can do to their stall; v2 checks it's allowed at this stage.
@@ -18,7 +19,10 @@ export async function POST(
   if (action === "pay") {
     // The return address is the server's to choose, from v2's allowed list; never the browser's.
     return proxy(request, "post", path, {
-      body: { returnUrl: process.env.CHECKOUT_RETURN_URL || undefined },
+      body: {
+        returnUrl: process.env.CHECKOUT_RETURN_URL || undefined,
+        payWith: payWithFrom(await readBody(request)),
+      },
     });
   }
   if (action === "verify") {

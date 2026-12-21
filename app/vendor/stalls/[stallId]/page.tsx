@@ -15,6 +15,7 @@ import {
   shortDate,
   StageBadge,
 } from "@/components/organizer/vendors/vendor-ui";
+import { usePay } from "@/components/payments/use-pay";
 import Button from "@/components/ui/button";
 import {
   Dialog,
@@ -31,7 +32,7 @@ import { VENDOR_STAGE_LABELS, type Stall } from "@/lib/types/vendors";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type Confirmable = "accept" | "decline" | "withdraw";
@@ -168,13 +169,7 @@ const ConfirmAction = ({
 const usePayment = (stall: Stall | undefined) => {
   const act = useVendorStallAction(stall?.id ?? "");
   const [checking, setChecking] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) window.clearInterval(timer.current);
-    },
-    [],
-  );
+  const { pay: startPaying, openPaystack, payDialogs } = usePay();
 
   const verify = async (quiet = false) => {
     setChecking(true);
@@ -195,42 +190,30 @@ const usePayment = (stall: Stall | undefined) => {
     }
   };
 
-  const openPaystack = (url: string) => {
-    const popup = window.open(
-      url,
-      "vera-stall-payment",
-      "width=480,height=720",
-    );
-    if (!popup) {
-      // Paystack returns to a page that closes itself, so it has to be a separate window.
-      toast.error(
-        "Your browser blocked the Paystack window. Allow pop-ups for Vera, then press Continue paying.",
-      );
-      return;
-    }
-    if (timer.current) window.clearInterval(timer.current);
-    timer.current = window.setInterval(() => {
-      if (!popup.closed) return;
-      if (timer.current) window.clearInterval(timer.current);
-      timer.current = null;
-      void verify();
-    }, 800);
-  };
-
   const pay = async () => {
+    if (!stall) return;
     try {
-      const next = await act.mutateAsync({ action: "pay" });
-      if (next.payment?.authorizationUrl) {
-        openPaystack(next.payment.authorizationUrl);
-      } else if (next.status === "confirmed") {
+      const next = await startPaying({
+        amountKobo: stall.price.totalKobo,
+        start: (payWith) => act.mutateAsync({ action: "pay", payWith }),
+        payUrl: (started) => started.payment?.authorizationUrl,
+      });
+      if (!next) return;
+      if (next.status === "confirmed") {
         toast.success("The stall is yours.");
+      } else {
+        await verify();
       }
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Couldn't start the payment."));
     }
   };
 
-  return { pay, verify, openPaystack, busy: act.isPending || checking };
+  const carryOn = async (url: string) => {
+    if (await openPaystack(url)) await verify();
+  };
+
+  return { pay, verify, carryOn, payDialogs, busy: act.isPending || checking };
 };
 
 const timeline = (stall: Stall) => {
@@ -497,7 +480,7 @@ const VendorStallPage = () => {
                       <Button
                         variant="ink"
                         onClick={() =>
-                          payment.openPaystack(
+                          void payment.carryOn(
                             stall.payment?.authorizationUrl ?? "",
                           )
                         }
@@ -511,6 +494,13 @@ const VendorStallPage = () => {
                         loading={payment.busy}
                       >
                         I&apos;ve paid, check now
+                      </Button>
+                      <Button
+                        variant="line"
+                        onClick={payment.pay}
+                        disabled={payment.busy}
+                      >
+                        Pay another way
                       </Button>
                     </>
                   ) : can("pay") ? (
@@ -552,6 +542,7 @@ const VendorStallPage = () => {
           </div>
         </div>
       </div>
+      {payment.payDialogs}
       {confirming ? (
         <ConfirmAction
           stall={stall}

@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import { vendorsService } from "@/lib/services/vendors.service";
 import type { DirectoryQuery, InviteInput, ItemInput, RequestInput, StallActionInput, StallPlanInput, VendorInput } from "@/lib/types/vendors";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,8 +127,8 @@ export const useMyStall = (stallId: string) =>
 export const useVendorStallAction = (stallId: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, reason }: { action: "accept" | "decline" | "withdraw" | "pay" | "verify"; reason?: string }) =>
-      vendorsService.vendorAct(stallId, action, { reason }),
+    mutationFn: ({ action, ...input }: { action: "accept" | "decline" | "withdraw" | "pay" | "verify"; reason?: string; payWith?: PayWith }) =>
+      vendorsService.vendorAct(stallId, action, input),
     onSuccess: (stall) => {
       queryClient.setQueryData(vendorKeys.myStall(stallId), stall);
       return queryClient.invalidateQueries({ queryKey: vendorKeys.myStalls });

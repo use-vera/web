@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import clientHttp from "@/lib/api/client-http";
 import {
   type MyTicketApi,
@@ -76,9 +77,13 @@ export const ticketService = {
 
     return response.data.data;
   },
+  /** Lets go of an unpaid order's tickets, rather than holding them until it runs out. */
+  cancelOrder: async (orderId: string): Promise<void> => {
+    await clientHttp.post(`/tickets/${orderId}/cancel-order`);
+  },
   initializeUpgrade: async (
     ticketId: string,
-    payload: { ticketCategoryId: string; callbackUrl?: string },
+    payload: { ticketCategoryId: string; payWith?: PayWith },
   ): Promise<TicketPurchaseResponse> => {
     const response = await clientHttp.post<ApiEnvelope<TicketPurchaseResponse>>(
       `/tickets/${ticketId}/upgrade/initialize`,

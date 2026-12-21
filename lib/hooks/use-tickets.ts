@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import { ticketService } from "@/lib/services/ticket.service";
 import {
   type MyTicketsQuery,
@@ -106,7 +107,7 @@ export const useInitializeTicketUpgrade = (ticketId: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: { ticketCategoryId: string; callbackUrl?: string }) =>
+    mutationFn: (payload: { ticketCategoryId: string; payWith?: PayWith }) =>
       ticketService.initializeUpgrade(ticketId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tickets", "mine"] });
@@ -127,3 +128,7 @@ export const useVerifyTicketPayment = () =>
       reference?: string;
     }) => ticketService.verifyPayment(ticketId, reference),
   });
+
+/** An order that won't be paid. If this fails, the hold runs out by itself. */
+export const useCancelOrder = () =>
+  useMutation({ mutationFn: ticketService.cancelOrder });

@@ -1,3 +1,5 @@
+import type { PayWith } from "@/lib/types/payments";
+
 export interface EventOrganizerSummary {
   _id: string;
   fullName: string;
@@ -240,6 +242,7 @@ export interface TicketPurchasePayload {
   callbackUrl?: string;
   addOns?: SelectedAddOnPayload[];
   promoCode?: string;
+  payWith?: PayWith;
 }
 
 export interface PromoCodePreviewPayload {

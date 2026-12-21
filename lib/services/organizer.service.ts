@@ -1,3 +1,4 @@
+import type { PayWith } from "@/lib/types/payments";
 import clientHttp from "@/lib/api/client-http";
 import { type PaginatedResponse } from "@/lib/types/event";
 import {
@@ -318,12 +319,21 @@ export const organizerService = {
 
   initializeEventFeature: async (
     eventId: string,
-    payload: { startDate: string; days: number; callbackUrl?: string },
+    payload: { startDate: string; days: number; payWith?: PayWith },
   ): Promise<InitializeEventFeatureResponse> =>
     unwrap(
       await clientHttp.post<ApiEnvelope<InitializeEventFeatureResponse>>(
         `/organizer/events/${eventId}/feature/initialize`,
         payload,
+      ),
+    ),
+
+  /** Checks a featured-days payment with Paystack; "paid" once it's landed. */
+  verifyEventFeature: async (paymentAttemptId: string): Promise<{ booking: { status: string } }> =>
+    unwrap(
+      await clientHttp.post<ApiEnvelope<{ booking: { status: string } }>>(
+        "/organizer/feature/verify",
+        { paymentAttemptId },
       ),
     ),
 };

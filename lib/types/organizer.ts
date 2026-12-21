@@ -71,6 +71,8 @@ export interface EventTicketApi {
   cancelledAt?: string | null;
   resaleStatus?: "none" | "listed" | "offer-accepted";
   resalePriceNaira?: number | null;
+  /** What a buyer is charged: the price plus Vera's fee. */
+  resaleCheckoutNaira?: number | null;
   resaleQuantity?: number | null;
   resaleAllowBids?: boolean;
   resaleListedAt?: string | null;

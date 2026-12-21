@@ -2,6 +2,7 @@ import { backendData } from "@/lib/api/backend";
 import { forwardBackendError, ok } from "@/lib/api/route-helpers";
 import { CheckoutInputError, resolveAddOns, resolveTier, toPurchase } from "@/lib/api/v2/checkout";
 import { fetchEventPage } from "@/lib/api/v2/event-page";
+import { payWithFrom } from "@/lib/api/v2/pay-with";
 import type { OrderV2 } from "@/lib/api/v2/types";
 import type { TicketPurchasePayload } from "@/lib/types/event";
 import { NextRequest, NextResponse } from "next/server";
@@ -35,6 +36,7 @@ export async function POST(
         promoCode: body.promoCode || undefined,
         addOns: addOns.map(({ variantId, quantity }) => ({ variantId, quantity })),
         returnUrl: process.env.CHECKOUT_RETURN_URL || undefined,
+        payWith: payWithFrom(body),
       },
     });
 

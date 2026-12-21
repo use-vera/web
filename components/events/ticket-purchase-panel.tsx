@@ -1,13 +1,16 @@
 "use client";
 
+import { usePay } from "@/components/payments/use-pay";
 import { useAuthModal } from "@/components/auth/auth-modal-provider";
 import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getEventPurchasability } from "@/lib/event-status";
-import { formatNairaAmount } from "@/lib/format-currency";
+import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
+import { addOnFeeKobo, ticketFeeKobo } from "@/lib/pricing";
 import { useSession } from "@/lib/hooks/use-auth";
 import {
   useAvailablePromoCodes,
+  useCancelOrder,
   useInitializeTicketPurchase,
   usePreviewPromoCode,
   useVerifyTicketPayment,
@@ -58,6 +61,8 @@ export const TicketPurchasePanel = ({
   const sessionQuery = useSession();
   const initialize = useInitializeTicketPurchase(event._id);
   const verify = useVerifyTicketPayment();
+  const { pay, payDialogs } = usePay();
+  const cancelOrder = useCancelOrder();
   const previewPromo = usePreviewPromoCode(event._id);
   const availablePromoCodes = useAvailablePromoCodes(event._id);
 
@@ -128,7 +133,28 @@ export const TicketPurchasePanel = ({
   const promoDiscount = appliedPromo?.needsAddOn
     ? 0
     : (appliedPromo?.discountNaira ?? 0);
-  const total = Math.max(0, subtotal - promoDiscount);
+  /* Only when the organizer passes it on; otherwise it comes out of their share. */
+  const veraFee =
+    event.feeMode === "passed_to_attendee"
+      ? (ticketFeeKobo(Math.round(unitPrice * 100), event.platformFeePercent) *
+          quantity +
+          selectedAddOns.reduce((sum, picked) => {
+            const addOn = availableAddOns.find(
+              (item) => item._id === picked.addOnId,
+            );
+
+            return (
+              sum +
+              addOnFeeKobo(
+                Math.round(Number(addOn?.priceNaira || 0) * 100),
+                event.platformFeePercent,
+              ) *
+                picked.quantity
+            );
+          }, 0)) /
+        100
+      : 0;
+  const total = Math.max(0, subtotal - promoDiscount) + veraFee;
   /* What the basket costs decides whether this asks for money, not whether the
      ticket has a price. A free ticket with paid add-ons is charged for, and a
      code that clears a paid order is not — the server decides the same way. */
@@ -219,18 +245,30 @@ export const TicketPurchasePanel = ({
 
   const startCheckout = async () => {
     try {
-      const result = await initialize.mutateAsync({
-        quantity,
-        ticketCategoryId: selectedTier?._id,
-        addOns: selectedAddOns,
-        /* A waiting code is not sent: the server would refuse the order
-           rather than charge it, and the buyer has not chosen an add-on. */
-        promoCode:
-          appliedPromo && !appliedPromo.needsAddOn
-            ? appliedPromo.code
-            : undefined,
-        callbackUrl: `${window.location.origin}/checkout/callback`,
+      const result = await pay({
+        amountKobo: Math.round(total * 100),
+        start: (payWith) =>
+          initialize.mutateAsync({
+            quantity,
+            ticketCategoryId: selectedTier?._id,
+            addOns: selectedAddOns,
+            /* A waiting code is not sent: the server would refuse the order
+               rather than charge it, and the buyer has not chosen an add-on. */
+            promoCode:
+              appliedPromo && !appliedPromo.needsAddOn
+                ? appliedPromo.code
+                : undefined,
+            payWith,
+          }),
+        payUrl: (started) => started.payment?.authorizationUrl,
+        onWindowOpen: () => setStep("awaiting-payment"),
+        onGiveUp: (started) => cancelOrder.mutate(started.ticket._id),
       });
+
+      if (!result) {
+        setStep("picking");
+        return;
+      }
 
       if (!result.requiresPayment) {
         toast.success("Ticket confirmed. It's in your account");
@@ -238,29 +276,13 @@ export const TicketPurchasePanel = ({
         return;
       }
 
-      if (!result.payment?.authorizationUrl) {
-        toast.error("Couldn't start checkout. Please try again.");
-        return;
-      }
-
-      setStep("awaiting-payment");
-
-      const popup = window.open(
-        result.payment.authorizationUrl,
-        "vera-checkout",
-        "width=480,height=720",
-      );
-
-      const pollClosed = window.setInterval(() => {
-        if (!popup || popup.closed) {
-          window.clearInterval(pollClosed);
-          setStep("verifying");
-          void verifyWithRetry(result.ticket._id, result.payment?.reference);
-        }
-      }, 700);
-    } catch {
+      setStep("verifying");
+      await verifyWithRetry(result.ticket._id, result.payment?.reference);
+    } catch (error) {
       setStep("picking");
-      toast.error("Couldn't start checkout. Please try again.");
+      toast.error(
+        getApiErrorMessage(error, "Couldn't start checkout. Please try again."),
+      );
     }
   };
 
@@ -292,6 +314,7 @@ export const TicketPurchasePanel = ({
               : "This takes a few seconds. Don't close this page."}
           </p>
         </div>
+        {payDialogs}
       </Card>
     );
   }
@@ -479,16 +502,25 @@ export const TicketPurchasePanel = ({
               </div>
             ) : null}
 
+            {veraFee > 0 ? (
+              <div className="mt-3.5 flex items-baseline justify-between text-[13px]">
+                <span className="text-muted-foreground">Vera&apos;s fee</span>
+                <span className="font-semibold tabular-nums">
+                  {formatKobo(Math.round(veraFee * 100))}
+                </span>
+              </div>
+            ) : null}
+
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-[13px] text-muted-foreground">Total</span>
               <span className="flex items-baseline gap-2">
                 {promoDiscount > 0 ? (
                   <span className="text-[13px] text-muted-foreground line-through tabular-nums">
-                    {formatNairaAmount(subtotal)}
+                    {formatKobo(Math.round((subtotal + veraFee) * 100))}
                   </span>
                 ) : null}
                 <span className="text-lg font-bold tracking-[-0.01em] tabular-nums">
-                  {formatNairaAmount(total)}
+                  {formatKobo(Math.round(total * 100))}
                 </span>
               </span>
             </div>
@@ -519,7 +551,7 @@ export const TicketPurchasePanel = ({
           {!purchasable && (event.remainingTickets ?? 0) <= 0
             ? "Sold out"
             : chargeable
-              ? `Pay ${formatNairaAmount(total)}`
+              ? `Pay ${formatKobo(Math.round(total * 100))}`
               : `Get ${quantity} ${quantity > 1 ? "tickets" : "ticket"}`}
         </Button>
 
@@ -534,6 +566,7 @@ export const TicketPurchasePanel = ({
           </p>
         )}
       </div>
+      {payDialogs}
     </Card>
   );
 };

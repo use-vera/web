@@ -1,10 +1,12 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import { announceCheckoutDone } from "@/lib/checkout-channel";
 import { useEffect } from "react";
 
 const CheckoutCallbackPage = () => {
   useEffect(() => {
+    announceCheckoutDone();
     const timeout = setTimeout(() => window.close(), 1200);
     return () => clearTimeout(timeout);
   }, []);

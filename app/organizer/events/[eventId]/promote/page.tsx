@@ -1,5 +1,6 @@
 "use client";
 
+import { usePay } from "@/components/payments/use-pay";
 import { Eyebrow, PANEL } from "@/components/organizer/organizer-primitives";
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   useFeatureAvailability,
   useInitializeEventFeature,
   useOrganizerEvent,
+  useVerifyEventFeature,
 } from "@/lib/hooks/use-organizer";
 import { cloudinaryVariant } from "@/lib/cloudinary";
 import { cn } from "@/lib/utils";
@@ -23,7 +25,9 @@ import { toast } from "sonner";
 
 const DURATIONS = [3, 7, 14];
 
-const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+/* Days are sold by Lagos date; in UTC, "today" is still yesterday until 1am. */
+const isoDate = (date: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(date);
 
 const PromotePage = () => {
   const { eventId } = useParams<{ eventId: string }>();
@@ -35,6 +39,8 @@ const PromotePage = () => {
 
   const availabilityQuery = useFeatureAvailability(startDate, days);
   const initialize = useInitializeEventFeature(eventId);
+  const verify = useVerifyEventFeature();
+  const { pay, payDialogs } = usePay();
 
   const availability = availabilityQuery.data;
   const blockedDays = useMemo(
@@ -44,15 +50,26 @@ const PromotePage = () => {
 
   const promote = async () => {
     try {
-      const response = await initialize.mutateAsync({
-        startDate,
-        days,
-        callbackUrl: `${window.location.origin}/organizer/events/${eventId}/promote`,
+      const response = await pay({
+        amountKobo: Math.round((availability?.totalNaira ?? 0) * 100),
+        start: (payWith) => initialize.mutateAsync({ startDate, days, payWith }),
+        payUrl: (started) => started.payment?.authorizationUrl,
       });
 
-      if (response.requiresPayment && response.payment?.authorizationUrl) {
-        window.location.href = response.payment.authorizationUrl;
+      if (!response) {
         return;
+      }
+
+      if (response.requiresPayment && response.paymentAttemptId) {
+        const { booking } = await verify.mutateAsync(response.paymentAttemptId);
+
+        if (booking.status !== "paid") {
+          toast.message("We haven't seen the payment yet", {
+            description:
+              "If you paid, featuring starts by itself once it lands.",
+          });
+          return;
+        }
       }
 
       toast.success("This event is now featured");
@@ -267,14 +284,14 @@ const PromotePage = () => {
               size="lg"
               className="w-full"
               onClick={promote}
-              loading={initialize.isPending}
+              loading={initialize.isPending || verify.isPending}
               disabled={
                 availabilityQuery.isLoading ||
                 !availability?.allAvailable ||
                 event.status !== "published"
               }
             >
-              {total > 0 ? "Pay with Paystack" : "Feature this event"}
+              {total > 0 ? `Pay ${formatNairaAmount(total)}` : "Feature this event"}
             </Button>
             <p className="mt-2.5 text-center text-[11px] leading-relaxed text-muted-foreground">
               {event.status !== "published"
@@ -289,6 +306,7 @@ const PromotePage = () => {
           Featured events sit above the follow-based feed for everyone browsing in your area.
         </p>
       </div>
+      {payDialogs}
     </div>
   );
 };
