@@ -68,10 +68,8 @@ const UpNext = ({ event }: { event: OrganizerEventApi }) => {
       <EventPoster
         seed={event._id}
         tone={event.imageUrl ? tone : "ink"}
-        title={event.name}
         imageUrl={event.imageUrl}
         className="aspect-[4/3] w-full rounded-[24px] md:aspect-auto md:min-h-[260px]"
-        titleClassName="text-[clamp(28px,3vw,44px)]"
       />
       <div className="flex flex-col gap-5 p-[clamp(12px,2vw,24px)]">
         <span className="text-sm font-bold opacity-75">Up next · {countdown(when)}</span>

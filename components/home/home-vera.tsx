@@ -55,7 +55,7 @@ const HomeVera = () => (
             key={pick.seed}
             className={`flex items-center gap-3.5 rounded-[18px] border-[1.5px] p-3 ${pick.strong ? "border-primary" : "border-border"}`}
           >
-            <EventPoster seed={pick.seed} tone={pick.tone} title={pick.label} className="h-[52px] w-[52px] shrink-0 rounded-xl" titleClassName="text-[9px]" />
+            <EventPoster seed={pick.seed} tone={pick.tone} close className="h-[52px] w-[52px] shrink-0 rounded-xl" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-base font-bold">{pick.name}</span>
               <span className="text-[13px] text-muted-foreground">{pick.meta}</span>

@@ -1,3 +1,4 @@
+import PosterArt from "@/components/vera/poster-art";
 import { cloudinaryVariant, type ImageVariant } from "@/lib/cloudinary";
 import { cn } from "@/lib/utils";
 
@@ -32,102 +33,34 @@ export const toneForMember = (index: number): PosterTone => {
 };
 
 interface EventPosterProps {
-  title: string;
-  /** Small line at the top, e.g. "SAT 8PM". */
-  tag?: string;
   imageUrl?: string | null;
   /** Usually the event id. */
   seed: string;
   tone?: PosterTone;
   imageVariant?: ImageVariant;
+  /** For a small tile: without a picture, only the art's big shape shows. */
+  close?: boolean;
   className?: string;
-  /** Sizes the name; posters range from a 48px thumb to a page-wide banner. */
-  titleClassName?: string;
   /** A pill or two over the poster's top-right corner. */
   badge?: React.ReactNode;
 }
 
 /**
- * An event's poster. With artwork it shows the artwork; without, a flat
- * colour block with the name set heavy and the Vera arch as quiet texture.
+ * An event's poster: its artwork, or the art Vera draws for it. No words on
+ * it either way, since the event's name is always beside it.
  */
-const EventPoster = ({
-  title,
-  tag,
-  imageUrl,
-  seed,
-  tone,
-  imageVariant = "card",
-  className,
-  titleClassName = "text-3xl",
-  badge,
-}: EventPosterProps) => {
-  const resolvedTone = tone ?? toneFor(seed);
-  const colours = POSTER_TONES[resolvedTone];
+const EventPoster = ({ imageUrl, seed, tone, imageVariant = "card", close = false, className, badge }: EventPosterProps) => {
   const src = cloudinaryVariant(imageUrl, imageVariant);
 
   return (
-    <div
-      className={cn(
-        "relative isolate overflow-hidden rounded-[28px]",
-        /* Cream is the page colour: an inset edge keeps an artless cream poster from vanishing. */
-        resolvedTone === "cream" && !src && "ring-1 ring-border ring-inset",
-        className,
-      )}
-      style={{ backgroundColor: colours.bg, color: colours.fg }}
-    >
+    <div className={cn("relative isolate overflow-hidden rounded-[28px]", className)}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves sized variants.
-        <img
-          src={src}
-          alt=""
-          className="absolute inset-0 -z-10 h-full w-full object-cover"
-        />
+        <img src={src} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
       ) : (
-        <>
-          <svg
-            viewBox="0 0 120 120"
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-[12%] -bottom-[18%] -z-10 h-[90%] opacity-[0.09]"
-          >
-            <path
-              d="M28 100 L28 58 A32 32 0 0 1 92 58 L92 100"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={15}
-              strokeLinecap="round"
-            />
-            <path
-              d="M44 76 L60 56 L76 76"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={15}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <div className="flex h-full flex-col justify-between gap-3 p-[8%]">
-            {tag ? (
-              <span className="text-xs font-bold uppercase">{tag}</span>
-            ) : (
-              <span />
-            )}
-            <span
-              aria-hidden="true"
-              style={{ lineHeight: 0.9 }}
-              className={cn(
-                "line-clamp-4 font-extrabold uppercase tracking-[-0.04em] break-words",
-                titleClassName,
-              )}
-            >
-              {title}
-            </span>
-          </div>
-        </>
+        <PosterArt seed={seed} tone={tone} close={close} className="absolute inset-0 -z-10" />
       )}
-      {badge ? (
-        <div className="absolute top-3 right-3 flex gap-2">{badge}</div>
-      ) : null}
+      {badge ? <div className="absolute top-3 right-3 flex gap-2">{badge}</div> : null}
     </div>
   );
 };

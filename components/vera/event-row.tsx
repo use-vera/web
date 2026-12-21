@@ -15,11 +15,10 @@ const EventRow = ({ event }: { event: PublicEventApi }) => {
     >
       <EventPoster
         seed={event._id}
-        title={event.name}
         imageUrl={event.imageUrl}
         imageVariant="thumb"
+        close
         className="h-[72px] w-[72px] shrink-0 rounded-2xl"
-        titleClassName="text-[10px]"
       />
       <span className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
         {host ? <span className="text-[13px] text-muted-foreground">{host}</span> : null}

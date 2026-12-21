@@ -21,13 +21,15 @@ const BannerFace = ({
 
   return (
     <span
-      className="@container block overflow-hidden rounded-[22px] @2xl:rounded-[32px]"
+      className="@container block h-full overflow-hidden rounded-[22px] @2xl:rounded-[32px]"
       style={{ backgroundColor: colours.bg, color: colours.fg }}
     >
-      <span className="grid grid-cols-[1.38fr_1fr] @4xl:grid-cols-[1fr_1.3fr]">
-        <span className="relative block aspect-[2/1] h-full overflow-hidden">
+      <span className="grid h-full grid-cols-[1.38fr_1fr] @4xl:grid-cols-[1fr_1.3fr]">
+        {/* At least 2:1, and as tall as the words beside it when a long name needs more room. */}
+        <span className="relative block overflow-hidden">
+          <span className="block aspect-[2/1] w-full" />
           {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves it. */}
-          <img key={banner.imageUrl} src={banner.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img key={banner.imageUrl} draggable={false} src={banner.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         </span>
         <span className="flex min-w-0 flex-col justify-between gap-2 p-[clamp(11px,3cqw,34px)] @2xl:gap-5">
           <span className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">

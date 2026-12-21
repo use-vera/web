@@ -449,10 +449,8 @@ const PromoteForm = ({
             <div className="w-full max-w-[380px]">
               <EventPoster
                 seed={event._id}
-                title={event.name}
                 imageUrl={event.imageUrl}
                 className="aspect-[4/3.4] w-full"
-                titleClassName="text-[clamp(28px,3vw,40px)]"
                 badge={<PromotedBadge />}
               />
               <p className="mt-3 text-lg font-bold tracking-[-0.01em]">{event.name}</p>

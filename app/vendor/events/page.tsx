@@ -9,7 +9,7 @@ import {
 } from "@/components/organizer/organizer-primitives";
 import { shortDate } from "@/components/organizer/vendors/vendor-ui";
 import { Skeleton } from "@/components/ui/skeleton";
-import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
+import PosterArt from "@/components/vera/poster-art";
 import { cloudinaryVariant } from "@/lib/cloudinary";
 import { useOpenEvents } from "@/lib/hooks/use-vendors";
 import { CalendarSearch } from "lucide-react";
@@ -48,7 +48,6 @@ const OpenEventsPage = () => {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {events.data.map((event) => {
               const image = cloudinaryVariant(event.imageUrl, "card");
-              const tone = POSTER_TONES[toneFor(event.id)];
               return (
                 <li
                   key={event.id}
@@ -62,10 +61,7 @@ const OpenEventsPage = () => {
                       className="aspect-[16/9] w-full object-cover"
                     />
                   ) : (
-                    <div
-                      className="aspect-[16/9] w-full"
-                      style={{ backgroundColor: tone.bg }}
-                    />
+                    <PosterArt seed={event.id} className="aspect-[16/9]" />
                   )}
                   <div className="flex flex-col gap-1 p-4">
                     <Link

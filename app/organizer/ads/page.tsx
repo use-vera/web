@@ -11,10 +11,7 @@ import {
 } from "@/components/organizer/organizer-primitives";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  POSTER_TONES,
-  toneFor,
-} from "@/components/vera/event-poster";
+import PosterArt from "@/components/vera/poster-art";
 import { adDayLabel, adRunLabel } from "@/lib/ad-days";
 import { AdStatePill, adMetrics, count, formatsLabel } from "@/components/ads/ad-parts";
 import RefusedBanner from "@/components/ads/refused-banner";
@@ -55,7 +52,6 @@ const AdCard = ({ ad }: { ad: MyAd }) => {
         <div className="flex flex-wrap items-start gap-4">
           <span
             className="block aspect-[2/1] w-32 shrink-0 overflow-hidden rounded-[16px]"
-            style={{ backgroundColor: POSTER_TONES[toneFor(ad.eventId)].bg }}
           >
             {picture ? (
               <Image
@@ -65,7 +61,9 @@ const AdCard = ({ ad }: { ad: MyAd }) => {
                 width={128}
                 height={64}
               />
-            ) : null}
+            ) : (
+              <PosterArt seed={ad.eventId} close />
+            )}
           </span>
           <div className="min-w-0 flex-1 basis-56">
             <Link

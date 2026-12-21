@@ -49,11 +49,8 @@ const TicketCard = ({ ticket }: { ticket: MyTicketApi }) => {
       <EventPoster
         seed={seed}
         tone={event?.imageUrl ? tone : "ink"}
-        title={event?.name ?? "Event"}
-        tag={event ? shortWhen(event.nextOccurrenceAt) : undefined}
         imageUrl={event?.imageUrl}
         className="aspect-[16/10] w-full rounded-[22px]"
-        titleClassName="text-[clamp(26px,2.6vw,36px)]"
         badge={
           ticket.resaleStatus === "listed" ? (
             <Chip>Listed for resale</Chip>

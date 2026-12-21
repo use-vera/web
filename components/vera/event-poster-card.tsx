@@ -1,5 +1,5 @@
 import EventPoster from "@/components/vera/event-poster";
-import { dayLabel, hostOf, placeOf, priceTag, shortWhen } from "@/components/vera/event-format";
+import { dayLabel, hostOf, placeOf, priceTag } from "@/components/vera/event-format";
 import { isEventLive } from "@/lib/event-status";
 import { type PublicEventApi } from "@/lib/types/event";
 import Link from "next/link";
@@ -21,11 +21,8 @@ const EventPosterCard = ({
     <Link href={`/events/${event._id}`} className="group flex flex-col gap-3.5">
       <EventPoster
         seed={event._id}
-        title={event.name}
-        tag={live ? undefined : shortWhen(when)}
         imageUrl={event.imageUrl}
         className="aspect-[4/3.4] w-full transition-transform duration-300 group-hover:-translate-y-1"
-        titleClassName="text-[clamp(30px,3vw,42px)]"
         badge={
           live || badge ? (
             <>

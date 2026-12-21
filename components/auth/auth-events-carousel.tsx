@@ -1,7 +1,7 @@
 "use client";
 
 import EventPoster, { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
-import { dayLabel, placeOf, priceTag, shortWhen } from "@/components/vera/event-format";
+import { placeOf, priceTag, shortWhen } from "@/components/vera/event-format";
 import { type PublicEventApi } from "@/lib/types/event";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
@@ -55,16 +55,13 @@ const AuthEventsCarousel = ({ events, className }: AuthEventsCarouselProps) => {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* With no artwork, the inset shows the date in ink rather than repeating the name. */}
       <EventPoster
         key={event._id}
         seed={event._id}
         tone={event.imageUrl ? tone : "ink"}
-        title={dayLabel(when)}
         imageUrl={event.imageUrl}
         imageVariant="hero"
         className="min-h-40 flex-1 rounded-[24px] animate-in fade-in duration-500"
-        titleClassName="text-[clamp(28px,4vw,72px)]"
       />
 
       <div key={`${event._id}-info`} className="flex flex-col gap-3 px-[clamp(8px,1.6vw,20px)] pt-2 pb-[clamp(8px,1.6vw,20px)] animate-in fade-in slide-in-from-bottom-2 duration-500">

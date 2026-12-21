@@ -3,6 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
+import PosterArt from "@/components/vera/poster-art";
 import { placeOf, priceTag, shortWhen } from "@/components/vera/event-format";
 import NearYouMap, { type NearYouPin } from "@/components/events/near-you-map";
 import { distanceKm, formatDistance, roughDriveMinutes, type LatLng } from "@/lib/geo";
@@ -38,21 +39,19 @@ const byDistance = (origin: LatLng, events: PublicEventApi[]): NearbyEvent[] =>
 /* The pin's event, on a card pinned to the bottom of the map. */
 const EventPreview = ({ item, onClose }: { item: NearbyEvent; onClose: () => void }) => {
   const { event, km } = item;
-  const colours = POSTER_TONES[toneFor(event._id)];
   const image = cloudinaryVariant(event.imageUrl, "thumb");
 
   return (
     <div className="absolute inset-x-3 bottom-3 z-[1000] flex items-center gap-3.5 rounded-3xl bg-background p-3 pr-4 text-foreground animate-in fade-in slide-in-from-bottom-2 duration-300">
       <span
         aria-hidden="true"
-        className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl text-xs font-extrabold uppercase"
-        style={{ backgroundColor: colours.bg, color: colours.fg }}
+        className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl"
       >
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves sized variants.
           <img src={image} alt="" className="h-full w-full object-cover" />
         ) : (
-          formatDistance(km)
+          <PosterArt seed={event._id} close />
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
