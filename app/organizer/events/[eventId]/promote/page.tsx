@@ -23,7 +23,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-const DURATIONS = [3, 7, 14];
+const DURATIONS = [1, 3, 7, 14, 30];
 
 /* Days are sold by Lagos date; in UTC, "today" is still yesterday until 1am. */
 const isoDate = (date: Date) =>
@@ -168,7 +168,7 @@ const PromotePage = () => {
                   : "border-border text-foreground hover:border-foreground",
               )}
             >
-              {option} days
+              {option} {option === 1 ? "day" : "days"}
             </button>
           ))}
         </div>
@@ -251,7 +251,7 @@ const PromotePage = () => {
               </div>
             )}
             <div className="mt-0.5 text-xs text-muted-foreground">
-              {days} days, starting when payment clears
+              {days} {days === 1 ? "day" : "days"}, starting when payment clears
             </div>
           </div>
           <hr className="ticket-perforation" />

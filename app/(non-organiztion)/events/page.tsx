@@ -138,7 +138,7 @@ export default function EventsPage() {
   const total = eventsQuery.data ? events.length : undefined;
   const more = eventsQuery.hasNextPage ? "+" : "";
 
-  const featuredQuery = useFeaturedEvents(6);
+  const featuredQuery = useFeaturedEvents();
   const featured = featuredQuery.data ?? [];
 
   const nearQuery = useEvents(
@@ -368,11 +368,10 @@ export default function EventsPage() {
                       className="aspect-[4/3.4] rounded-[28px]"
                     />
                   ))
-                : featured
-                    .slice(0, 3)
-                    .map((event) => (
-                      <EventPosterCard key={event._id} event={event} />
-                    ))}
+                : /* Every one: each organizer paid to be seen here. */
+                  featured.map((event) => (
+                    <EventPosterCard key={event._id} event={event} />
+                  ))}
             </div>
           </section>
         ) : null}
