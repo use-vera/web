@@ -142,8 +142,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Lock files
-package-lock.json
+# npm's lock file is committed: the server build installs from it.
 yarn.lock
 
 k.txt
