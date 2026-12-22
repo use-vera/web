@@ -6,7 +6,8 @@ import Button from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getEventPurchasability } from "@/lib/event-status";
 import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
-import { addOnFeeKobo, ticketFeeKobo } from "@/lib/pricing";
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { addOnFeeKobo, feeLines, ticketFeeKobo, type PayLine } from "@/lib/pricing";
 import { useSession } from "@/lib/hooks/use-auth";
 import {
   useAvailablePromoCodes,
@@ -155,6 +156,28 @@ export const TicketPurchasePanel = ({
         100
       : 0;
   const total = Math.max(0, subtotal - promoDiscount) + veraFee;
+  const payLines: PayLine[] = [
+    {
+      label: quantity > 1 ? `${quantity} tickets` : "Ticket",
+      amountKobo: Math.round(unitPrice * quantity * 100),
+    },
+    ...(addOnsTotal > 0
+      ? [{ label: "Extras", amountKobo: Math.round(addOnsTotal * 100) }]
+      : []),
+    ...(promoDiscount > 0
+      ? [
+          {
+            label:
+              appliedPromo?.appliesTo === "addons"
+                ? "Add-on discount"
+                : "Ticket discount",
+            /* Money off can't be more than what it comes off. */
+            amountKobo: -Math.round(Math.min(promoDiscount, subtotal) * 100),
+          },
+        ]
+      : []),
+    ...feeLines(Math.round(veraFee * 100), Math.round(total * 100)),
+  ];
   /* What the basket costs decides whether this asks for money, not whether the
      ticket has a price. A free ticket with paid add-ons is charged for, and a
      code that clears a paid order is not — the server decides the same way. */
@@ -247,6 +270,7 @@ export const TicketPurchasePanel = ({
     try {
       const result = await pay({
         amountKobo: Math.round(total * 100),
+        lines: payLines,
         start: (payWith) =>
           initialize.mutateAsync({
             quantity,
@@ -489,27 +513,9 @@ export const TicketPurchasePanel = ({
 
         {!isFree || chargeable ? (
           <>
-            {promoDiscount > 0 ? (
-              <div className="mt-3.5 flex items-baseline justify-between text-accent-foreground">
-                <span className="text-[13px] font-semibold">
-                  {appliedPromo?.appliesTo === "addons"
-                    ? "Add-on discount"
-                    : "Ticket discount"}
-                </span>
-                <span className="text-[13px] font-semibold tabular-nums">
-                  &minus;{formatNairaAmount(promoDiscount)}
-                </span>
-              </div>
-            ) : null}
-
-            {veraFee > 0 ? (
-              <div className="mt-3.5 flex items-baseline justify-between text-[13px]">
-                <span className="text-muted-foreground">Vera&apos;s fee</span>
-                <span className="font-semibold tabular-nums">
-                  {formatKobo(Math.round(veraFee * 100))}
-                </span>
-              </div>
-            ) : null}
+            <div className="mt-3.5">
+              <PriceLines lines={payLines} />
+            </div>
 
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-[13px] text-muted-foreground">Total</span>

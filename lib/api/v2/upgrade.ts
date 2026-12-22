@@ -16,11 +16,11 @@ export const fetchUpgradeOptions = async (ticketId: string): Promise<TicketUpgra
   const current = page.tiers.find((tier) => !tier.presale && tier.name === ticket.tierName);
   /* A tier as the buyer pays for it, and what they've paid already: the
      difference is exactly what v2 charges. */
-  const buyerPays = (priceKobo: number) =>
-    priceKobo +
-    (page.event.feeMode === "passed_on"
+  const feeOf = (priceKobo: number) =>
+    page.event.feeMode === "passed_on"
       ? ticketFeeKobo(priceKobo, page.manage ? page.manage.platformFeeBps / 100 : undefined)
-      : 0);
+      : 0;
+  const buyerPays = (priceKobo: number) => priceKobo + feeOf(priceKobo);
 
   return {
     ticketId,
@@ -32,6 +32,11 @@ export const fetchUpgradeOptions = async (ticketId: string): Promise<TicketUpgra
       .map((tier) => {
         const isCurrent = tier.id === current?.id;
         const difference = Math.max(0, buyerPays(tier.priceKobo) - ticket.paidKobo);
+        /* The fee's part of it is what the fee grows by. */
+        const fee = Math.min(
+          difference,
+          Math.max(0, feeOf(tier.priceKobo) - feeOf(current?.priceKobo ?? 0)),
+        );
         const onSale = tier.state === "on_sale";
         return {
           _id: tier.id,
@@ -42,6 +47,7 @@ export const fetchUpgradeOptions = async (ticketId: string): Promise<TicketUpgra
           soldOut: tier.state === "sold_out",
           onSale,
           differenceNaira: toNaira(difference),
+          feeNaira: toNaira(fee),
           upgradable:
             !isCurrent && onSale && difference > 0 && ticket.canUpgrade && ticket.state !== "used",
         };

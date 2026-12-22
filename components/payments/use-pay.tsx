@@ -1,5 +1,6 @@
 "use client";
 
+import { type PayLine } from "@/lib/pricing";
 import { PayDialog } from "@/components/payments/pay-dialog";
 import Button from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -14,12 +15,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** What the dialog is asking. Each question is answered once. */
 export interface PayQuestion {
   amountKobo: number;
+  /** What the amount is made of. */
+  lines: PayLine[];
   /** Why it's being asked again: declined, or the total changed. */
   notice: string;
 }
 
 interface PayRequest<T> {
   amountKobo: number;
+  /** What it's made of, for the buyer to check (see lib/pricing.ts). */
+  lines: PayLine[];
   /** Starts the payment. Without a choice, there was nothing to pay. */
   start: (payWith?: PayWith) => Promise<T>;
   /** Paystack's page for what was started, when it needs one. */
@@ -53,7 +58,7 @@ const openWaitingWindow = () => {
  * Paying for anything on the web.
  *
  *   const { pay, payDialogs } = usePay();
- *   const order = await pay({ amountKobo, start: (payWith) => …, payUrl: (o) => o.payment?.authorizationUrl });
+ *   const order = await pay({ amountKobo, lines, start: (payWith) => …, payUrl: (o) => o.payment?.authorizationUrl });
  *   if (!order) return; // they changed their mind
  *
  * Asks how to pay, starts the payment, and waits for them to finish in
@@ -160,8 +165,8 @@ export const usePay = () => {
   }, []);
 
   const pay = useCallback(
-    async <T,>({ amountKobo, start, payUrl, onWindowOpen, onGiveUp }: PayRequest<T>): Promise<T | null> => {
-      let next: PayQuestion = { amountKobo, notice: "" };
+    async <T,>({ amountKobo, lines, start, payUrl, onWindowOpen, onGiveUp }: PayRequest<T>): Promise<T | null> => {
+      let next: PayQuestion = { amountKobo, lines, notice: "" };
       for (;;) {
         const choice = next.amountKobo > 0 ? await ask(next) : undefined;
         if (choice === null) {
@@ -189,6 +194,7 @@ export const usePay = () => {
           void queryClient.invalidateQueries({ queryKey: PAYMENT_OPTIONS_KEY });
           const total = refused?.details?.amountKobo;
           next = {
+            lines,
             amountKobo: typeof total === "number" ? total : next.amountKobo,
             notice: getApiErrorMessage(error, "That didn't go through. Try another way to pay."),
           };

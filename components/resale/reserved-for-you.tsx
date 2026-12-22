@@ -1,7 +1,7 @@
 "use client";
 
 import Button from "@/components/ui/button";
-import { formatNairaAmount } from "@/lib/format-currency";
+import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
 import { type EventTicketApi } from "@/lib/types/organizer";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ export const ReservedForYou = ({
           >
             {expired
               ? "You didn't pay in time, so the ticket went back on the market. You can still buy it at the asking price if nobody else has."
-              : `${ticket.ticketCategoryName || "This ticket"} is held for you at ${formatNairaAmount(price)}. Pay before the timer runs out or it goes back on the market.`}
+              : `${ticket.ticketCategoryName || "This ticket"} is held for you at ${formatNairaAmount(price)}, plus fees. Pay before the timer runs out or it goes back on the market.`}
           </p>
         </div>
 
@@ -92,7 +92,7 @@ export const ReservedForYou = ({
         <Button onClick={onPay} loading={isPaying} disabled={isPaying}>
           {expired
             ? `Buy at ${formatNairaAmount(ticket.resalePriceNaira ?? 0)}`
-            : `Pay ${formatNairaAmount(price)}`}
+            : `Pay ${formatKobo(Math.round((ticket.resaleCheckoutNaira ?? price) * 100))}`}
         </Button>
         {!expired ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-accent-foreground/85">

@@ -6,6 +6,7 @@ import {
   type CreateResalePayload,
   type EventTicketApi,
   type TicketResaleBidApi,
+  type TicketResaleBidsApi,
 } from "@/lib/types/organizer";
 
 interface ApiEnvelope<T> {
@@ -48,9 +49,9 @@ export const resaleService = {
 
   listBids: async (
     ticketId: string,
-  ): Promise<PaginatedResponse<TicketResaleBidApi>> =>
+  ): Promise<TicketResaleBidsApi> =>
     unwrap(
-      await clientHttp.get<ApiEnvelope<PaginatedResponse<TicketResaleBidApi>>>(
+      await clientHttp.get<ApiEnvelope<TicketResaleBidsApi>>(
         `/tickets/${ticketId}/resale-bids`,
       ),
     ),

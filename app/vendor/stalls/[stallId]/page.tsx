@@ -1,5 +1,7 @@
 "use client";
 
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { stallPayLines } from "@/lib/pricing";
 import { OrganizerTextarea } from "@/components/organizer/organizer-field";
 import {
   DESK,
@@ -195,6 +197,7 @@ const usePayment = (stall: Stall | undefined) => {
     try {
       const next = await startPaying({
         amountKobo: stall.price.totalKobo,
+        lines: stallPayLines(stall.price),
         start: (payWith) => act.mutateAsync({ action: "pay", payWith }),
         payUrl: (started) => started.payment?.authorizationUrl,
       });
@@ -443,14 +446,7 @@ const VendorStallPage = () => {
               <div className="flex flex-col gap-2.5 border-t-[1.5px] border-border px-5 py-5 sm:px-6">
                 {stall.price.feeKobo > 0 ? (
                   <>
-                    <MoneyLine
-                      label="Stall fee, to the organiser"
-                      value={naira(stall.price.feeKobo)}
-                    />
-                    <MoneyLine
-                      label="Vera's fee (5% + ₦100)"
-                      value={naira(stall.price.veraFeeKobo)}
-                    />
+                    <PriceLines lines={stallPayLines(stall.price)} />
                     <MoneyLine
                       label="You pay"
                       value={naira(stall.price.totalKobo)}

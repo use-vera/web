@@ -1,5 +1,7 @@
 "use client";
 
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { feeLines, type PayLine } from "@/lib/pricing";
 import BannerFace from "@/components/ads/banner-face";
 import {
   useBannerPicker,
@@ -209,10 +211,20 @@ const PromoteForm = ({
         : [...current, format],
     );
 
+  /* Vera's own price: processing the payment is covered by it. */
+  const payLines: PayLine[] = [
+    ...formats.map((format) => ({
+      label: `${FORMATS[format].title}, ${daysLabel(days)}`,
+      amountKobo: priceOf(format, days),
+    })),
+    ...feeLines(0, total),
+  ];
+
   const buy = async () => {
     try {
       const booking = await pay({
         amountKobo: total,
+        lines: payLines,
         start: (payWith) =>
           promote.mutateAsync({
             formats,
@@ -465,19 +477,7 @@ const PromoteForm = ({
           description={adRunLabel(start, lastDay)}
         />
         <div className="flex flex-col gap-2.5 border-t-[1.5px] border-border px-5 py-4 sm:px-6">
-          {formats.map((format) => (
-            <div
-              key={format}
-              className="flex items-baseline justify-between gap-4 text-[15px]"
-            >
-              <span className="text-muted-foreground">
-                {FORMATS[format].title}, {daysLabel(days)}
-              </span>
-              <span className="font-semibold tabular-nums">
-                {formatKobo(priceOf(format, days))}
-              </span>
-            </div>
-          ))}
+          <PriceLines lines={payLines} />
           <div className="mt-1 flex items-baseline justify-between gap-4">
             <span className="text-[15px] font-bold">Total</span>
             <span className="text-[32px] font-extrabold tracking-[-0.035em] tabular-nums">

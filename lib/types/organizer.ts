@@ -73,6 +73,12 @@ export interface EventTicketApi {
   resalePriceNaira?: number | null;
   /** What a buyer is charged: the price plus Vera's fee. */
   resaleCheckoutNaira?: number | null;
+  /** The part of resaleCheckoutNaira that's fees. */
+  resaleFeeNaira?: number;
+  /** The most it can be resold for, so the most to offer. */
+  resaleMaxNaira?: number;
+  /** Vera's fee on an offer: a percentage and a fixed part. */
+  resaleFeeRate?: { bps: number; flatKobo: number };
   resaleQuantity?: number | null;
   resaleAllowBids?: boolean;
   resaleListedAt?: string | null;
@@ -356,13 +362,23 @@ export interface TicketResaleBidApi {
   ticketId: string;
   eventId: string;
   sellerUserId: string | AuthUser;
-  bidderUserId: string | AuthUser;
+  bidderUserId: string | { id: string; fullName: string; handle: string | null; avatarUrl: string };
   amountNaira: number;
   status: "open" | "accepted" | "rejected" | "expired" | "paid" | "withdrawn";
   respondedAt?: string | null;
   expiresAt?: string | null;
   paidAt?: string | null;
   createdAt: string;
+}
+
+/** A holder's offers, with what v2 lets them list the ticket for. */
+export interface TicketResaleBidsApi extends PaginatedResponse<TicketResaleBidApi> {
+  rules: {
+    canList: boolean;
+    /** Why not, for the seller to read. Empty when they can. */
+    reason: string;
+    maxPriceNaira: number;
+  };
 }
 
 export interface CreateResalePayload {

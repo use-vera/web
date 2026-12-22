@@ -1,5 +1,8 @@
 "use client";
 
+import { SoldTicket } from "@/components/resale/sold-ticket";
+import { feeLines, ticketFeeKobo } from "@/lib/pricing";
+import { soldSaleOf } from "@/lib/sold-sale";
 import { AmountField } from "@/components/organizer/amount-field";
 import {
   ErrorState,
@@ -16,7 +19,7 @@ import { Eyebrow } from "@/components/vera/display-heading";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api/error-message";
-import { formatNairaAmount } from "@/lib/format-currency";
+import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
 import { useEvent } from "@/lib/hooks/use-events";
 import {
   useCancelResaleListing,
@@ -34,7 +37,6 @@ import {
 import { googleMapsDirectionsUrl } from "@/lib/maps";
 import { usePay } from "@/components/payments/use-pay";
 import { TicketUpgradeDialog } from "@/components/tickets/upgrade-dialog";
-import { getResaleUnlock } from "@/lib/resale-unlock";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Lock, Navigation } from "lucide-react";
 import Link from "next/link";
@@ -42,16 +44,16 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-const PLATFORM_FEE_PERCENT = 5;
+/* A resale's fees are the buyer's; the seller gets their whole price. */
+const buyerPaysKobo = (priceNaira: number) =>
+  priceNaira * 100 + ticketFeeKobo(priceNaira * 100);
 /* The panels beside the ticket: an edge on the page colour, not a filled card. */
 const PANEL = "rounded-[28px] border-[1.5px] border-border bg-transparent ring-0";
-/* Only used until the event loads. The event carries its own ceiling. */
-const FALLBACK_MARKUP_PERCENT = 25;
 
 const bidderName = (bidderUserId: unknown) =>
   typeof bidderUserId === "string" || !bidderUserId
     ? "A Vera user"
-    : (bidderUserId as { fullName?: string }).fullName || "VU";
+    : (bidderUserId as { fullName?: string }).fullName || "A Vera user";
 
 const bidderCredentials = (bidderUserId: unknown) =>
   typeof bidderUserId === "string" || !bidderUserId
@@ -62,6 +64,11 @@ const bidderProfileImage = (bidderUserId: unknown) =>
   typeof bidderUserId === "string" || !bidderUserId
     ? "VU"
     : (bidderUserId as { avatarUrl?: string }).avatarUrl || "VU";
+
+const bidderHandle = (bidderUserId: unknown) =>
+  typeof bidderUserId === "string" || !bidderUserId
+    ? ""
+    : (bidderUserId as { handle?: string | null }).handle || "";
 
 const TicketDetailPage = () => {
   const { ticketId } = useParams<{ ticketId: string }>();
@@ -99,12 +106,20 @@ const TicketDetailPage = () => {
       (item) => item._id === ticketCategoryId,
     );
 
+    if (!option) return;
+    const totalKobo = Math.round(option.differenceNaira * 100);
+    const feeKobo = Math.round(option.feeNaira * 100);
+
     setUpgradeOpen(false);
     setUpgrading(true);
 
     try {
       const result = await pay({
-        amountKobo: Math.round((option?.differenceNaira ?? 0) * 100),
+        amountKobo: totalKobo,
+        lines: [
+          { label: `Move up to ${option.name}`, amountKobo: totalKobo - feeKobo },
+          ...feeLines(feeKobo, totalKobo),
+        ],
         start: (payWith) => upgrade.mutateAsync({ ticketCategoryId, payWith }),
         payUrl: (started) => started.payment?.authorizationUrl,
         onGiveUp: (started) => cancelOrder.mutate(started.ticket._id),
@@ -142,7 +157,10 @@ const TicketDetailPage = () => {
   };
 
   const isListed = ticket?.resaleStatus === "listed";
-  const bidsQuery = useResaleBids(ticketId, Boolean(isListed));
+  /* v2's word on what they can list for, their offers, and, once the ticket
+     isn't theirs any more, the sale. */
+  const bidsQuery = useResaleBids(ticketId);
+  const sold = soldSaleOf(bidsQuery.error);
   const listForResale = useListTicketForResale(ticketId);
   const cancelListing = useCancelResaleListing(ticketId);
   const respond = useRespondToBid(ticketId);
@@ -153,13 +171,8 @@ const TicketDetailPage = () => {
   const event =
     ticket && typeof ticket.eventId !== "string" ? ticket.eventId : null;
 
-  /* The ticket's embedded event summary omits the resale policy, so the
-     event itself is fetched for the real ceiling rather than assuming the
-     platform default. */
+  /* The ticket's embedded event summary omits where it is. */
   const eventQuery = useEvent(event?._id ?? null);
-  const markupPercent =
-    eventQuery.data?.event.resale?.maxMarkupPercent ?? FALLBACK_MARKUP_PERCENT;
-
   const fullEvent = eventQuery.data?.event;
   const directionsUrl = event
     ? googleMapsDirectionsUrl({
@@ -170,16 +183,22 @@ const TicketDetailPage = () => {
     : null;
 
   const faceValue = Number(ticket?.unitPriceNaira ?? 0);
-  const ceiling = Math.round(faceValue * (1 + markupPercent / 100));
+  const rules = bidsQuery.data?.rules;
+  const ceiling = rules?.maxPriceNaira ?? 0;
   const listedPrice = Number(ticket?.resalePriceNaira ?? 0);
-  const netOfFee = Math.round(listedPrice * (1 - PLATFORM_FEE_PERCENT / 100));
 
   const priceNaira = Number(price) || 0;
 
-  /* Resale stays shut while the organizer can still sell the same seat. */
-  const unlock = getResaleUnlock(fullEvent, ticket?.ticketCategoryId ?? null);
   const priceValid =
-    unlock.unlocked && priceNaira > 0 && priceNaira <= ceiling;
+    Boolean(rules?.canList) && priceNaira > 0 && priceNaira <= ceiling;
+
+  /* Sold while this page was open: show the sale instead of an error. */
+  const showedSale = (error: unknown) => {
+    if (!soldSaleOf(error)) return false;
+    void bidsQuery.refetch();
+    void ticketsQuery.refetch();
+    return true;
+  };
 
   const submitListing = async () => {
     try {
@@ -187,6 +206,7 @@ const TicketDetailPage = () => {
       toast.success("Listed for resale");
       setPrice("");
     } catch (error) {
+      if (showedSale(error)) return;
       toast.error(getApiErrorMessage(error, "Couldn't list that ticket"));
     }
   };
@@ -196,6 +216,7 @@ const TicketDetailPage = () => {
       await cancelListing.mutateAsync();
       toast.success("Listing removed");
     } catch (error) {
+      if (showedSale(error)) return;
       toast.error(getApiErrorMessage(error, "Couldn't remove that listing"));
     }
   };
@@ -205,16 +226,21 @@ const TicketDetailPage = () => {
       await respond.mutateAsync({ bidId, action });
       toast.success(action === "accept" ? "Offer accepted" : "Offer declined");
     } catch (error) {
+      if (showedSale(error)) return;
       toast.error(getApiErrorMessage(error, "Couldn't update that offer"));
     }
   };
 
-  if (ticketsQuery.isLoading) {
+  if (ticketsQuery.isLoading || (!ticket && bidsQuery.isLoading)) {
     return (
       <div>
         <Skeleton className="h-[420px] w-full rounded-[30px]" />
       </div>
     );
+  }
+
+  if (sold) {
+    return <SoldTicket sale={sold} />;
   }
 
   if (!ticket) {
@@ -400,7 +426,6 @@ const TicketDetailPage = () => {
                 <div className="flex flex-wrap gap-5 sm:gap-7 px-4 py-4 sm:px-5 sm:py-[18px]">
                   {[
                     ["Your price", formatNairaAmount(listedPrice)],
-                    ["Face value", formatNairaAmount(faceValue)],
                     ["Ceiling", formatNairaAmount(ceiling)],
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -413,10 +438,10 @@ const TicketDetailPage = () => {
                   <div className="ml-auto text-right">
                     <Eyebrow>You receive</Eyebrow>
                     <div className="mt-1 text-[22px] font-bold tabular-nums">
-                      {formatNairaAmount(netOfFee)}
+                      {formatNairaAmount(listedPrice)}
                     </div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      after {PLATFORM_FEE_PERCENT}% fee
+                      buyers pay {formatKobo(buyerPaysKobo(listedPrice))} with fees
                     </div>
                   </div>
                 </div>
@@ -473,6 +498,11 @@ const TicketDetailPage = () => {
                               <Badge>Highest</Badge>
                             ) : null}
                           </div>
+                          {bidderHandle(bid.bidderUserId) ? (
+                            <div className="truncate text-xs text-muted-foreground">
+                              @{bidderHandle(bid.bidderUserId)}
+                            </div>
+                          ) : null}
                           {bid.expiresAt ? (
                             <div className="text-xs text-muted-foreground">
                               expires{" "}
@@ -526,18 +556,18 @@ const TicketDetailPage = () => {
                 </p>
               </div>
               <hr className="ticket-perforation" />
-              {unlock.reason ? (
+              {rules?.reason ? (
                 <div className="flex items-start gap-2.5 border-b border-border bg-muted/60 px-4 py-3.5 sm:px-5 sm:py-4">
                   <Lock className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    {unlock.reason}
+                    {rules.reason}
                   </p>
                 </div>
               ) : null}
               <div className="p-4 sm:p-5">
                 <label className="block">
                   <SectionLabel
-                    hint={`Face value ${formatNairaAmount(faceValue)} · ceiling ${formatNairaAmount(ceiling)}`}
+                    hint={`You paid ${formatNairaAmount(faceValue)} · ceiling ${formatNairaAmount(ceiling)}`}
                   >
                     Your price
                   </SectionLabel>
@@ -545,13 +575,13 @@ const TicketDetailPage = () => {
                     value={price}
                     onValueChange={setPrice}
                     prefix="₦"
-                    disabled={!unlock.unlocked}
+                    disabled={!rules?.canList}
                     placeholder={faceValue.toLocaleString("en-NG")}
                     className="w-full sm:max-w-[240px]"
                   />
                 </label>
 
-                {priceNaira > ceiling ? (
+                {rules?.canList && priceNaira > ceiling ? (
                   <p className="mt-2 text-[13px] font-semibold text-destructive">
                     That is above the ceiling for this event.
                   </p>
@@ -561,13 +591,10 @@ const TicketDetailPage = () => {
                   <p className="mt-2 text-[13px] text-muted-foreground tabular-nums">
                     You receive{" "}
                     <span className="font-semibold text-foreground">
-                      {formatNairaAmount(
-                        Math.round(
-                          priceNaira * (1 - PLATFORM_FEE_PERCENT / 100),
-                        ),
-                      )}
-                    </span>{" "}
-                    after the {PLATFORM_FEE_PERCENT}% fee.
+                      {formatNairaAmount(priceNaira)}
+                    </span>
+                    . Buyers pay {formatKobo(buyerPaysKobo(priceNaira))} with
+                    fees.
                   </p>
                 ) : null}
 
@@ -577,8 +604,8 @@ const TicketDetailPage = () => {
                       Accept offers
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Buyers can propose a lower price you choose to take or
-                      leave.
+                      Buyers can offer less or more than your price, and you
+                      choose.
                     </span>
                   </div>
                   <Switch

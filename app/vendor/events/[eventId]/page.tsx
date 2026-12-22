@@ -1,5 +1,7 @@
 "use client";
 
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { stallPayLines } from "@/lib/pricing";
 import { OrganizerTextarea } from "@/components/organizer/organizer-field";
 import {
   DESK,
@@ -276,14 +278,7 @@ const AskPage = () => {
                     <div className="flex flex-col gap-2.5 border-t-[1.5px] border-border px-5 py-5 sm:px-6">
                       {chosen.feeKobo > 0 ? (
                         <>
-                          <MoneyLine
-                            label="Stall fee, to the organiser"
-                            value={naira(chosen.feeKobo)}
-                          />
-                          <MoneyLine
-                            label="Vera's fee (5% + ₦100)"
-                            value={naira(chosen.veraFeeKobo)}
-                          />
+                          <PriceLines lines={stallPayLines(chosen)} />
                           <MoneyLine
                             label="You pay"
                             value={naira(chosen.vendorPaysKobo)}

@@ -13,7 +13,9 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api/error-message";
-import { formatNairaAmount } from "@/lib/format-currency";
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
+import { feeLines } from "@/lib/pricing";
 import {
   useInitializeResalePurchase,
   usePlaceBid,
@@ -36,17 +38,24 @@ const sellerImage = (ticket: EventTicketApi) =>
 
 const BidDialog = ({
   ticket,
-  ceiling,
   onClose,
 }: {
   ticket: EventTicketApi | null;
-  ceiling: number;
   onClose: () => void;
 }) => {
   const [amount, setAmount] = useState("");
   const placeBid = usePlaceBid(ticket?._id ?? "");
 
+  const asking = ticket?.resalePriceNaira ?? 0;
+  /* Offers are in whole naira; the limit can end in kobo. */
+  const ceiling = Math.floor(ticket?.resaleMaxNaira ?? asking);
   const amountNaira = Number(amount) || 0;
+  const offerKobo = Math.round(amountNaira * 100);
+  const rate = ticket?.resaleFeeRate;
+  const feeKobo =
+    rate && offerKobo > 0
+      ? Math.round((offerKobo * rate.bps) / 10_000) + rate.flatKobo
+      : 0;
   const valid = amountNaira > 0 && amountNaira <= ceiling;
 
   const submit = async () => {
@@ -69,8 +78,9 @@ const BidDialog = ({
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             {ticket?.ticketCategoryName || "Ticket"} · listed at{" "}
-            {formatNairaAmount(ticket?.resalePriceNaira ?? 0)}. The seller has
-            to accept before you pay.
+            {formatNairaAmount(asking)}.
+            {ceiling > asking ? " Offer more for a better chance." : ""} The
+            seller has to accept before you pay.
           </p>
 
           <label className="mt-5 block">
@@ -84,8 +94,8 @@ const BidDialog = ({
               placeholder="0"
             />
             <span className="mt-1.5 block text-xs text-muted-foreground tabular-nums">
-              Up to {formatNairaAmount(ceiling)}. The resale ceiling for this
-              event.
+              Up to {formatNairaAmount(ceiling)}, the most this ticket can be
+              resold for.
             </span>
           </label>
 
@@ -93,6 +103,24 @@ const BidDialog = ({
             <p className="mt-2 text-[13px] font-semibold text-destructive">
               That is above the ceiling.
             </p>
+          ) : null}
+
+          {valid && rate ? (
+            <div className="mt-5">
+              <PriceLines
+                lines={[
+                  { label: "Your offer", amountKobo: offerKobo },
+                  ...feeLines(feeKobo, offerKobo + feeKobo),
+                ]}
+              />
+              <p className="mt-2 flex items-baseline justify-between text-sm font-bold tabular-nums">
+                <span>You pay if accepted</span>
+                <span>{formatKobo(offerKobo + feeKobo)}</span>
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                The seller sees your name with your offer.
+              </p>
+            </div>
           ) : null}
 
           <div className="mt-6 flex justify-end gap-2.5">
@@ -140,10 +168,16 @@ export const ResaleMarketplace = ({
 
   const buy = async (ticket: EventTicketApi) => {
     setBuyingId(ticket._id);
+    const totalKobo = Math.round((ticket.resaleCheckoutNaira ?? 0) * 100);
+    const feeKobo = Math.round((ticket.resaleFeeNaira ?? 0) * 100);
 
     try {
       const session = await pay({
-        amountKobo: Math.round((ticket.resaleCheckoutNaira ?? 0) * 100),
+        amountKobo: totalKobo,
+        lines: [
+          { label: "Ticket", amountKobo: totalKobo - feeKobo },
+          ...feeLines(feeKobo, totalKobo),
+        ],
         start: (payWith) =>
           initialize.mutateAsync({ ticketId: ticket._id, payWith }),
         payUrl: (started) => started.payment?.authorizationUrl,
@@ -210,7 +244,6 @@ export const ResaleMarketplace = ({
     <div>
       <BidDialog
         ticket={bidTarget}
-        ceiling={ceiling}
         onClose={() => setBidTarget(null)}
       />
       {payDialogs}
@@ -328,6 +361,12 @@ export const ResaleMarketplace = ({
                     <div className="text-lg font-bold tracking-[-0.01em] tabular-nums">
                       {formatNairaAmount(price)}
                     </div>
+                    {ticket.resaleCheckoutNaira ? (
+                      <div className="mt-px text-xs text-muted-foreground tabular-nums">
+                        {formatKobo(Math.round(ticket.resaleCheckoutNaira * 100))}{" "}
+                        with fees
+                      </div>
+                    ) : null}
                     {faceValue > 0 ? (
                       <div className="mt-px text-xs text-muted-foreground tabular-nums">
                         face value {formatNairaAmount(faceValue)}

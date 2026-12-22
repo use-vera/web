@@ -12,6 +12,14 @@ import { toNaira } from "@/lib/api/v2/events";
 const bidStatus = (status: string): TicketResaleBidApi["status"] =>
   status === "lapsed" ? "expired" : (status as TicketResaleBidApi["status"]);
 
+/** What buying it now costs. An accepted offer is paid at the offer, not the asking price. */
+const payable = (listing: MarketListingV2) => {
+  const { myBid } = listing;
+  return myBid?.status === "accepted" && Date.parse(listing.reservedUntil ?? "") > Date.now()
+    ? { totalKobo: myBid.buyerPaysKobo, feeKobo: myBid.buyerPaysKobo - myBid.amountKobo }
+    : { totalKobo: listing.buyerPaysKobo, feeKobo: listing.feeKobo };
+};
+
 export const listingToTicket = (eventId: string, listing: MarketListingV2): EventTicketApi => ({
   _id: listing.id,
   eventId,
@@ -31,12 +39,10 @@ export const listingToTicket = (eventId: string, listing: MarketListingV2): Even
   /* The asking price; the buyer also pays Vera's fee at checkout. */
   resaleStatus: listing.myBid?.status === "accepted" ? "offer-accepted" : "listed",
   resalePriceNaira: toNaira(listing.priceKobo),
-  /* An accepted offer is paid at the offer, not the asking price. */
-  resaleCheckoutNaira: toNaira(
-    listing.myBid?.status === "accepted" && Date.parse(listing.reservedUntil ?? "") > Date.now()
-      ? listing.myBid.buyerPaysKobo
-      : listing.buyerPaysKobo,
-  ),
+  resaleCheckoutNaira: toNaira(payable(listing).totalKobo),
+  resaleFeeNaira: toNaira(payable(listing).feeKobo),
+  resaleMaxNaira: toNaira(listing.maxPriceKobo),
+  resaleFeeRate: { bps: listing.feeBps, flatKobo: listing.feeFlatKobo },
   resaleQuantity: 1,
   resaleAllowBids: listing.allowsBids && !listing.mine,
   resaleListedAt: listing.listedAt,
@@ -62,7 +68,12 @@ export const toResaleBids = (
     ticketId,
     eventId,
     sellerUserId: "",
-    bidderUserId: "",
+    bidderUserId: {
+      id: bid.bidder.id,
+      fullName: bid.bidder.fullName,
+      handle: bid.bidder.handle,
+      avatarUrl: bid.bidder.avatarUrl,
+    },
     amountNaira: toNaira(bid.amountKobo),
     status: bidStatus(bid.status),
     expiresAt: bid.status === "accepted" ? (options.listing?.reservedUntil ?? null) : null,

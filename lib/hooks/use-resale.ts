@@ -1,3 +1,4 @@
+import { soldSaleOf } from "@/lib/sold-sale";
 import type { PayWith } from "@/lib/types/payments";
 import { resaleService } from "@/lib/services/resale.service";
 import { type CreateResalePayload } from "@/lib/types/organizer";
@@ -40,6 +41,8 @@ export const useResaleBids = (ticketId: string, enabled = true) =>
   useQuery({
     queryKey: ["resale", "bids", ticketId],
     queryFn: () => resaleService.listBids(ticketId),
+    /* Sold is an answer: asking again won't change it. */
+    retry: (failures, error) => !soldSaleOf(error) && failures < 3,
     enabled: Boolean(ticketId) && enabled,
   });
 

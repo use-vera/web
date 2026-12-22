@@ -210,6 +210,10 @@ export interface ResaleListingV2 {
   buyerPaysKobo: number;
   currency: string;
   allowsBids: boolean;
+  /** The most it can be resold for, so the most to offer. */
+  maxPriceKobo: number;
+  feeBps: number;
+  feeFlatKobo: number;
   mine: boolean;
   listedAt: string;
 }
@@ -226,6 +230,7 @@ export interface ResaleBidV2 {
   /** open, accepted, paid, rejected, withdrawn or lapsed. */
   status: "open" | "accepted" | "paid" | "rejected" | "withdrawn" | "lapsed";
   createdAt: string;
+  bidder: { id: string; fullName: string; handle: string | null; avatarUrl: string };
 }
 
 /** GET /v2/tickets/{id}/resale: a holder's resale options and listing. */

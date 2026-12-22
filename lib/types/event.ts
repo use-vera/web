@@ -223,8 +223,10 @@ export interface TicketUpgradeOptionApi {
   remaining: number;
   soldOut: boolean;
   onSale: boolean;
-  /** Already multiplied by the ticket's quantity. */
+  /** What moving up costs, fees and all. */
   differenceNaira: number;
+  /** The part of it that's fees. */
+  feeNaira: number;
   upgradable: boolean;
 }
 

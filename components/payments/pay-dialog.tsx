@@ -1,5 +1,7 @@
 "use client";
 
+import { PriceLines } from "@/components/payments/price-breakdown";
+import { linesTotal } from "@/lib/pricing";
 import { type PayQuestion } from "@/components/payments/use-pay";
 import Button from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -95,6 +97,8 @@ export const PayDialog = ({
   const selected = picked || (firstCard?.id ?? "card");
   const card = cards.find((item) => item.id === selected && !item.expired);
   const total = formatKobo(question.amountKobo);
+  /* After a price change the old lines don't add up to the new total. */
+  const itemised = linesTotal(question.lines) === question.amountKobo;
 
   const confirm = () => {
     if (card) {
@@ -124,6 +128,8 @@ export const PayDialog = ({
               {question.notice || "How would you like to pay?"}
             </p>
           </div>
+
+          {itemised ? <PriceLines lines={question.lines} /> : null}
 
           {optionsQuery.isLoading ? (
             <div className="flex flex-col gap-2" aria-busy="true">
