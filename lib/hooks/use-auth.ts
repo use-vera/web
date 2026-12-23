@@ -1,7 +1,7 @@
 import { authService } from "@/lib/services/auth.service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-const SESSION_KEY = ["auth", "session"];
+export const SESSION_KEY = ["auth", "session"];
 
 export const useSession = () =>
   useQuery({

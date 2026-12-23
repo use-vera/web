@@ -1,4 +1,4 @@
-import { backendData, getUsableSession } from "@/lib/api/backend";
+import { backendData, getUsableSession, NoSessionError } from "@/lib/api/backend";
 import { ok } from "@/lib/api/route-helpers";
 import { toAuthUser, type UserV2 } from "@/lib/api/v2/user";
 import { clearSession, getSession } from "@/lib/session";
@@ -22,7 +22,10 @@ export async function GET() {
     const { user } = await backendData<{ user: UserV2 }>("get", "/me");
     return ok({ user: toAuthUser(user) }, "Session fetched");
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (
+      error instanceof NoSessionError ||
+      (axios.isAxiosError(error) && error.response?.status === 401)
+    ) {
       await clearSession();
     }
     return signedOut();
