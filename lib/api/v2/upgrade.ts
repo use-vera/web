@@ -1,7 +1,7 @@
 import { backendData } from "@/lib/api/backend";
 import { fetchEventPage } from "@/lib/api/v2/event-page";
 import { toNaira } from "@/lib/api/v2/events";
-import { ticketFeeKobo } from "@/lib/pricing";
+import { coveredTicketFeeKobo, ticketFeeKobo } from "@/lib/pricing";
 import type { WalletDateV2 } from "@/lib/api/v2/types";
 import type { TicketUpgradeOptionsApi } from "@/lib/types/event";
 
@@ -16,11 +16,13 @@ export const fetchUpgradeOptions = async (ticketId: string): Promise<TicketUpgra
   const current = page.tiers.find((tier) => !tier.presale && tier.name === ticket.tierName);
   /* A tier as the buyer pays for it, and what they've paid already: the
      difference is exactly what v2 charges. */
+  const passedOn = page.event.feeMode === "passed_on";
   const feeOf = (priceKobo: number) =>
-    page.event.feeMode === "passed_on"
-      ? ticketFeeKobo(priceKobo, page.manage ? page.manage.platformFeeBps / 100 : undefined)
-      : 0;
-  const buyerPays = (priceKobo: number) => priceKobo + feeOf(priceKobo);
+    (passedOn ? ticketFeeKobo : coveredTicketFeeKobo)(
+      priceKobo,
+      page.manage ? page.manage.platformFeeBps / 100 : undefined,
+    );
+  const buyerPays = (priceKobo: number) => priceKobo + (passedOn ? feeOf(priceKobo) : 0);
 
   return {
     ticketId,
@@ -47,7 +49,8 @@ export const fetchUpgradeOptions = async (ticketId: string): Promise<TicketUpgra
           soldOut: tier.state === "sold_out",
           onSale,
           differenceNaira: toNaira(difference),
-          feeNaira: toNaira(fee),
+          feeNaira: passedOn ? toNaira(fee) : 0,
+          coveredFeeNaira: passedOn ? 0 : toNaira(fee),
           upgradable:
             !isCurrent && onSale && difference > 0 && ticket.canUpgrade && ticket.state !== "used",
         };

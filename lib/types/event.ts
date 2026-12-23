@@ -227,6 +227,8 @@ export interface TicketUpgradeOptionApi {
   differenceNaira: number;
   /** The part of it that's fees. */
   feeNaira: number;
+  /** The fee when the organizer covers it: already in the difference. */
+  coveredFeeNaira: number;
   upgradable: boolean;
 }
 

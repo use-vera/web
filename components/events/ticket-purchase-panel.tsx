@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { getEventPurchasability } from "@/lib/event-status";
 import { formatKobo, formatNairaAmount } from "@/lib/format-currency";
 import { PriceLines } from "@/components/payments/price-breakdown";
-import { addOnFeeKobo, feeLines, ticketFeeKobo, type PayLine } from "@/lib/pricing";
+import { addOnFeeKobo, coveredTicketFeeKobo, feeLines, ticketFeeKobo, type PayLine } from "@/lib/pricing";
 import { useSession } from "@/lib/hooks/use-auth";
 import {
   useAvailablePromoCodes,
@@ -134,27 +134,27 @@ export const TicketPurchasePanel = ({
   const promoDiscount = appliedPromo?.needsAddOn
     ? 0
     : (appliedPromo?.discountNaira ?? 0);
-  /* Only when the organizer passes it on; otherwise it comes out of their share. */
-  const veraFee =
-    event.feeMode === "passed_to_attendee"
-      ? (ticketFeeKobo(Math.round(unitPrice * 100), event.platformFeePercent) *
-          quantity +
-          selectedAddOns.reduce((sum, picked) => {
-            const addOn = availableAddOns.find(
-              (item) => item._id === picked.addOnId,
-            );
+  const buyerPaysFee = event.feeMode === "passed_to_attendee";
+  const orderFeeKobo =
+    (buyerPaysFee ? ticketFeeKobo : coveredTicketFeeKobo)(
+      Math.round(unitPrice * 100),
+      event.platformFeePercent,
+    ) *
+      quantity +
+    selectedAddOns.reduce((sum, picked) => {
+      const addOn = availableAddOns.find((item) => item._id === picked.addOnId);
 
-            return (
-              sum +
-              addOnFeeKobo(
-                Math.round(Number(addOn?.priceNaira || 0) * 100),
-                event.platformFeePercent,
-              ) *
-                picked.quantity
-            );
-          }, 0)) /
-        100
-      : 0;
+      return (
+        sum +
+        addOnFeeKobo(
+          Math.round(Number(addOn?.priceNaira || 0) * 100),
+          event.platformFeePercent,
+        ) *
+          picked.quantity
+      );
+    }, 0);
+  /* Added only when the organizer passes it on; otherwise it comes out of their share. */
+  const veraFee = buyerPaysFee ? orderFeeKobo / 100 : 0;
   const total = Math.max(0, subtotal - promoDiscount) + veraFee;
   const payLines: PayLine[] = [
     {
@@ -176,7 +176,11 @@ export const TicketPurchasePanel = ({
           },
         ]
       : []),
-    ...feeLines(Math.round(veraFee * 100), Math.round(total * 100)),
+    ...feeLines(
+      Math.round(veraFee * 100),
+      Math.round(total * 100),
+      buyerPaysFee ? 0 : orderFeeKobo,
+    ),
   ];
   /* What the basket costs decides whether this asks for money, not whether the
      ticket has a price. A free ticket with paid add-ons is charged for, and a

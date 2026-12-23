@@ -8,7 +8,7 @@ export const PriceLines = ({ lines }: { lines: PayLine[] }) => (
       <div key={line.label} className="flex items-baseline justify-between gap-4">
         <dt className="text-muted-foreground">{line.label}</dt>
         <dd className="font-semibold tabular-nums">
-          {line.included ? "Included" : formatKobo(line.amountKobo)}
+          {line.includedKobo ? `${formatKobo(line.includedKobo)} included` : formatKobo(line.amountKobo)}
         </dd>
       </div>
     ))}

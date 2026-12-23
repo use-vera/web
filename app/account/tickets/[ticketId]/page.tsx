@@ -118,7 +118,7 @@ const TicketDetailPage = () => {
         amountKobo: totalKobo,
         lines: [
           { label: `Move up to ${option.name}`, amountKobo: totalKobo - feeKobo },
-          ...feeLines(feeKobo, totalKobo),
+          ...feeLines(feeKobo, totalKobo, Math.round(option.coveredFeeNaira * 100)),
         ],
         start: (payWith) => upgrade.mutateAsync({ ticketCategoryId, payWith }),
         payUrl: (started) => started.payment?.authorizationUrl,

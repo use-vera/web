@@ -19,6 +19,10 @@ export const ticketFeeKobo = (priceKobo: number, percent = DEFAULT_FEE_PERCENT) 
 export const addOnFeeKobo = (priceKobo: number, percent = DEFAULT_FEE_PERCENT) =>
   percentOf(priceKobo, percent);
 
+/** Vera's fee when the organizer covers it: never more than the ticket. */
+export const coveredTicketFeeKobo = (priceKobo: number, percent = DEFAULT_FEE_PERCENT) =>
+  Math.min(ticketFeeKobo(priceKobo, percent), priceKobo);
+
 /* --- what a payment is made of --- */
 
 /** One line of a price breakdown. */
@@ -26,8 +30,8 @@ export interface PayLine {
   label: string;
   /** Negative for money off. */
   amountKobo: number;
-  /** A fee that's already in the price, or that someone else covers. */
-  included?: boolean;
+  /** A fee the price already holds, shown but not added: amountKobo is 0. */
+  includedKobo?: number;
 }
 
 /* What Paystack keeps from a local payment, as v2 estimates it
@@ -41,15 +45,27 @@ const processingFeeOf = (totalKobo: number) =>
 /**
  * The fee added to an order, split into its two parts. feeKobo is everything
  * on top of the price: processing the payment is paid out of it, and the rest
- * is Vera's. With nothing added, both lines say they're included.
+ * is Vera's. With nothing added, coveredKobo is the fee the price already
+ * holds, shown without changing the total.
  */
-export const feeLines = (feeKobo: number, totalKobo: number): PayLine[] => {
-  const processing = Math.min(processingFeeOf(totalKobo), Math.max(0, feeKobo));
-  return [
-    { label: "Payment processing fee", amountKobo: processing, included: feeKobo <= 0 },
-    { label: "Service fee", amountKobo: Math.max(0, feeKobo) - processing, included: feeKobo <= 0 },
-  ];
+export const feeLines = (feeKobo: number, totalKobo: number, coveredKobo = 0): PayLine[] => {
+  const covered = feeKobo > 0 ? 0 : Math.max(0, coveredKobo);
+  const added = Math.max(0, feeKobo);
+  const processing = Math.min(processingFeeOf(totalKobo), added + covered);
+  const service = added + covered - processing;
+  return covered > 0
+    ? [
+        { label: "Payment processing fee", amountKobo: 0, includedKobo: processing },
+        { label: "Service fee", amountKobo: 0, includedKobo: service },
+      ]
+    : [
+        { label: "Payment processing fee", amountKobo: processing },
+        { label: "Service fee", amountKobo: service },
+      ];
 };
+
+/** Vera's own price, an ad's: processing the payment comes out of it, and there's no service fee. */
+export const ownPriceFeeLines = (totalKobo: number): PayLine[] => feeLines(0, totalKobo, processingFeeOf(totalKobo));
 
 export const linesTotal = (lines: PayLine[]) =>
   lines.reduce((sum, line) => sum + line.amountKobo, 0);

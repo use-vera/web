@@ -1,7 +1,7 @@
 "use client";
 
 import { PriceLines } from "@/components/payments/price-breakdown";
-import { feeLines, type PayLine } from "@/lib/pricing";
+import { ownPriceFeeLines, type PayLine } from "@/lib/pricing";
 import BannerFace from "@/components/ads/banner-face";
 import {
   useBannerPicker,
@@ -217,7 +217,7 @@ const PromoteForm = ({
       label: `${FORMATS[format].title}, ${daysLabel(days)}`,
       amountKobo: priceOf(format, days),
     })),
-    ...feeLines(0, total),
+    ...ownPriceFeeLines(total),
   ];
 
   const buy = async () => {
