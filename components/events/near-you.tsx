@@ -1,6 +1,5 @@
 "use client";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
 import PosterArt from "@/components/vera/poster-art";
@@ -15,11 +14,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 interface NearYouProps {
-  status: "pending" | "granted" | "denied";
   origin: LatLng | null;
   events: PublicEventApi[];
-  loading: boolean;
-  onRetry: () => void;
 }
 
 interface NearbyEvent {
@@ -104,11 +100,12 @@ const SpotPreview = ({ items, onClose }: { items: NearbyEvent[]; onClose: () => 
 );
 
 /**
- * Always on the events page (until you search): every event within 25 km on
- * a real OpenStreetMap, the nearest four numbered and repeated as cards. A pin
- * opens that event's preview right on the map.
+ * Every event within 25 km on a real OpenStreetMap, the nearest four numbered
+ * and repeated as cards. A pin opens that event's preview right on the map.
+ * With no location or nothing nearby there's no section at all; the location
+ * is turned on from the city filter.
  */
-const NearYou = ({ status, origin, events, loading, onRetry }: NearYouProps) => {
+const NearYou = ({ origin, events }: NearYouProps) => {
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const nearby = useMemo(() => (origin ? byDistance(origin, events) : []), [origin, events]);
   const placed = nearby.slice(0, 4);
@@ -129,8 +126,8 @@ const NearYou = ({ status, origin, events, loading, onRetry }: NearYouProps) => 
     [nearby],
   );
   const selected = selectedIds ? nearby.filter((item) => selectedIds.includes(item.event._id)) : [];
-  const caption =
-    status === "granted" ? "Nearest first · within 25 km" : status === "pending" ? "Finding where you are…" : "Location is off";
+
+  if (!origin || !placed.length) return null;
 
   return (
     <section aria-labelledby="near-you" className="flex flex-col gap-4">
@@ -138,79 +135,50 @@ const NearYou = ({ status, origin, events, loading, onRetry }: NearYouProps) => 
         <h2 id="near-you" style={{ lineHeight: 0.95 }} className="text-[clamp(32px,3.6vw,48px)] font-extrabold tracking-[-0.04em]">
           near <span className="text-primary">you.</span>
         </h2>
-        <span className="text-sm text-muted-foreground">{caption}</span>
+        <span className="text-sm text-muted-foreground">Nearest first · within 25 km</span>
       </div>
 
-      {status === "denied" ? (
-        <div className="dark flex flex-wrap items-center justify-between gap-5 rounded-[28px] bg-background p-[clamp(24px,3vw,36px)] text-foreground">
-          <span className="flex flex-[1_1_360px] flex-col gap-1.5">
-            <span className="text-2xl font-extrabold tracking-[-0.03em]">see what&apos;s around the corner.</span>
-            <span className="text-[15px] leading-normal text-muted-foreground">
-              Allow location to see the nearest events. It stays in your browser; we only use it to sort by distance.
-            </span>
-          </span>
-          <button type="button" onClick={onRetry} className={buttonVariants({ variant: "ink", size: "default" })}>
-            Use my location
-          </button>
+      <div className="flex flex-wrap items-stretch gap-4">
+        <div className="relative min-h-[340px] min-w-0 flex-[1_1_380px] overflow-hidden rounded-[28px] bg-muted">
+          <NearYouMap origin={origin} pins={pins} selectedIds={selectedIds} onSelect={setSelectedIds} className="absolute inset-0" />
+          {selected.length === 1 ? <EventPreview item={selected[0]} onClose={() => setSelectedIds(null)} /> : null}
+          {selected.length > 1 ? <SpotPreview items={selected} onClose={() => setSelectedIds(null)} /> : null}
         </div>
-      ) : status === "pending" || loading ? (
-        <div className="flex flex-wrap gap-4">
-          <Skeleton className="h-[340px] min-w-0 flex-[1_1_380px] rounded-[28px]" />
-          <div className="grid min-w-0 flex-[1.3_1_460px] grid-cols-2 gap-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-40 rounded-3xl" />
-            ))}
-          </div>
-        </div>
-      ) : placed.length ? (
-        <div className="flex flex-wrap items-stretch gap-4">
-          {origin ? (
-            <div className="relative min-h-[340px] min-w-0 flex-[1_1_380px] overflow-hidden rounded-[28px] bg-muted">
-              <NearYouMap origin={origin} pins={pins} selectedIds={selectedIds} onSelect={setSelectedIds} className="absolute inset-0" />
-              {selected.length === 1 ? <EventPreview item={selected[0]} onClose={() => setSelectedIds(null)} /> : null}
-              {selected.length > 1 ? <SpotPreview items={selected} onClose={() => setSelectedIds(null)} /> : null}
-            </div>
-          ) : null}
 
-          <ol className="grid min-w-0 flex-[1.3_1_460px] grid-cols-1 gap-4 sm:grid-cols-2">
-            {placed.map((item, index) => {
-              const colours = POSTER_TONES[toneFor(item.event._id)];
-              return (
-                <li key={item.event._id}>
-                  <Link
-                    href={`/events/${item.event._id}`}
-                    className={cn(
-                      "flex h-full min-h-40 flex-col justify-between gap-4 rounded-3xl p-[18px] transition-transform hover:-translate-y-0.5",
-                      toneFor(item.event._id) === "cream" && "border-[1.5px] border-border",
-                    )}
-                    style={{ backgroundColor: colours.bg, color: colours.fg }}
-                  >
-                    <span className="flex items-center justify-between text-xs font-bold">
-                      <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-current">
-                        {index + 1}
-                      </span>
-                      <span>≈ {roughDriveMinutes(item.km)} min drive</span>
+        <ol className="grid min-w-0 flex-[1.3_1_460px] grid-cols-1 gap-4 sm:grid-cols-2">
+          {placed.map((item, index) => {
+            const colours = POSTER_TONES[toneFor(item.event._id)];
+            return (
+              <li key={item.event._id}>
+                <Link
+                  href={`/events/${item.event._id}`}
+                  className={cn(
+                    "flex h-full min-h-40 flex-col justify-between gap-4 rounded-3xl p-[18px] transition-transform hover:-translate-y-0.5",
+                    toneFor(item.event._id) === "cream" && "border-[1.5px] border-border",
+                  )}
+                  style={{ backgroundColor: colours.bg, color: colours.fg }}
+                >
+                  <span className="flex items-center justify-between text-xs font-bold">
+                    <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-current">
+                      {index + 1}
                     </span>
-                    <span className="flex flex-col gap-1.5">
-                      <span style={{ lineHeight: 0.9 }} className="text-[clamp(34px,3.4vw,46px)] font-extrabold tracking-[-0.045em]">
-                        {formatDistance(item.km)}
-                      </span>
-                      <span className="text-base leading-tight font-bold">{item.event.name}</span>
-                      <span className="text-[13px] font-semibold opacity-80">
-                        {shortWhen(item.event.nextOccurrenceAt || item.event.startsAt)} · {priceTag(item.event)}
-                      </span>
+                    <span>≈ {roughDriveMinutes(item.km)} min drive</span>
+                  </span>
+                  <span className="flex flex-col gap-1.5">
+                    <span style={{ lineHeight: 0.9 }} className="text-[clamp(34px,3.4vw,46px)] font-extrabold tracking-[-0.045em]">
+                      {formatDistance(item.km)}
                     </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      ) : (
-        <p className={cn("rounded-[28px] border-[1.5px] border-border p-6 text-[15px] text-muted-foreground")}>
-          Nothing within 25 km yet. Everything else is below.
-        </p>
-      )}
+                    <span className="text-base leading-tight font-bold">{item.event.name}</span>
+                    <span className="text-[13px] font-semibold opacity-80">
+                      {shortWhen(item.event.nextOccurrenceAt || item.event.startsAt)} · {priceTag(item.event)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 };

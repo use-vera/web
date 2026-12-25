@@ -1,33 +1,71 @@
+import { type PosterTone } from "@/components/vera/event-poster";
+
 export interface HowItWorksStep {
-  number: string;
+  id: "find" | "book" | "walk-in" | "relive";
   title: string;
   description: string;
+  tone: PosterTone;
 }
 
 export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   {
-    number: "01",
-    title: "Find it.",
+    id: "find",
+    title: "find it.",
     description:
-      "For You, This Week, or My Circle, a feed built around events you'd actually want to go to, not just whatever's nearby.",
+      "Say what you're in the mood for, or ask Vera and she'll pick three and tell you why. You'll see where your friends are going, too.",
+    tone: "yellow",
   },
   {
-    number: "02",
-    title: "Book it.",
+    id: "book",
+    title: "book it.",
     description:
-      "Pick a tier, see the real total upfront, and pay. No refreshing a queue, no scalper markup, no surprise fees at checkout.",
+      "Pick your ticket and see the full price, fees and all, before you pay. Going with friends? Buy for everyone and let them pay you back in the app.",
+    tone: "pink",
   },
   {
-    number: "03",
-    title: "Walk in.",
+    id: "walk-in",
+    title: "walk in.",
     description:
-      "Your ticket is a QR code, not a screenshot someone can duplicate. One scan at the door and you're in.",
+      "Your ticket is a code on your phone. One scan at the door and you're in. A code only gets one person in, once.",
+    tone: "blue",
   },
   {
-    number: "04",
-    title: "Relive it.",
+    id: "relive",
+    title: "relive it.",
     description:
-      "Post the moment, comment on everyone else's, and follow the people whose taste got you there in the first place.",
+      "Post your photos and videos, see everyone else's, and keep talking in the event's chat with the people who were there.",
+    tone: "green",
+  },
+];
+
+export interface HowItWorksChange {
+  question: string;
+  answer: string;
+  tone: PosterTone;
+}
+
+/** What you can still do once you've bought a ticket. */
+export const HOW_IT_WORKS_CHANGES: HowItWorksChange[] = [
+  {
+    question: "can't make it?",
+    answer:
+      "Resell it on Vera, if the organizer allows resale. There's a limit on the price, so no scalping.",
+    tone: "yellow",
+  },
+  {
+    question: "giving it to a friend?",
+    answer: "Send it to their @handle or email. They get their own code, and yours stops working.",
+    tone: "pink",
+  },
+  {
+    question: "want a better spot?",
+    answer: "Move up to a better ticket and pay only the difference.",
+    tone: "blue",
+  },
+  {
+    question: "event cancelled?",
+    answer: "You're refunded automatically, to whatever you paid with.",
+    tone: "green",
   },
 ];
 
@@ -40,17 +78,17 @@ export const HOW_IT_WORKS_FAQS: HowItWorksFaq[] = [
   {
     question: "How do I know a ticket is real?",
     answer:
-      "Every ticket on Vera is a unique QR code tied to your account and generated at the point of sale. It can't be screenshotted and reused. The gate scanner marks it used the moment you walk in.",
+      "Every ticket on Vera has its own code, tied to the account that holds it. The door marks it used the moment it's scanned, so a copy or a screenshot won't get a second person in.",
   },
   {
-    question: "Can I resell a ticket if I can't go anymore?",
+    question: "How much can a ticket be resold for?",
     answer:
-      "Yes. List it from your ticket screen and it goes into that event's resale marketplace, capped at face value. No scalper pricing, and the buyer gets a fresh verified ticket.",
+      "Up to 25% more than was paid for it, unless the organizer sets a different limit. The buyer gets a new code when they pay, and the old one stops working.",
   },
   {
     question: "What happens if an event is cancelled?",
     answer:
-      "You're refunded automatically to your original payment method. You'll also get a notification as soon as the organizer marks the event cancelled.",
+      "You're refunded automatically to your original payment method, and we let you know as soon as the organizer cancels.",
   },
   {
     question: "Is my payment information safe?",
@@ -60,11 +98,11 @@ export const HOW_IT_WORKS_FAQS: HowItWorksFaq[] = [
   {
     question: "Do I need a ticket to see an event's moments?",
     answer:
-      "No. Public event feeds are open to everyone. You only need a ticket to unlock that event's group chat.",
+      "No. Anyone signed in to Vera can look through an event's moments. You need a ticket to post, like or comment, and to join the event's chat.",
   },
   {
-    question: "What if I bought the wrong ticket tier?",
+    question: "What if I bought the wrong ticket?",
     answer:
-      "Reach out from the ticket detail screen before the event starts. Organizers can approve a tier change or a refund, and most respond within a day.",
+      "If you want a better one, upgrade from your ticket and pay the difference. For anything else, ask the organizer: they can refund your purchase.",
   },
 ];

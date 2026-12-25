@@ -152,7 +152,7 @@ export interface EventListQuery {
   limit?: number;
   search?: string;
   sort?: "dateAsc" | "newest";
-  filter?: "upcoming" | "this-week" | "this-month" | "all";
+  filter?: "upcoming" | "tonight" | "weekend" | "this-week" | "this-month" | "all";
   ticketType?: "all" | "free" | "paid";
   country?: string;
   category?: string;

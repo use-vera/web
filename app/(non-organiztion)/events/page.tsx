@@ -1,14 +1,13 @@
 "use client";
 
-import {
-  TICKET_TYPE_FILTERS,
-  TIME_FILTERS,
-} from "@/components/events/event-filter-modal";
+import EventFilterSentence, {
+  NO_FILTERS,
+  type EventFilters,
+} from "@/components/events/event-filter-sentence";
 import NearYou from "@/components/events/near-you";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import DisplayHeading from "@/components/vera/display-heading";
-import { POSTER_TONES, toneFor } from "@/components/vera/event-poster";
 import PromotedBanners from "@/components/ads/promoted-banners";
 import PromotedCard from "@/components/ads/promoted-card";
 import EventPosterCard from "@/components/vera/event-poster-card";
@@ -22,24 +21,9 @@ import {
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useGeolocation } from "@/lib/hooks/use-geolocation";
 import { useScrollToTop } from "@/lib/hooks/use-scroll-to-top";
-import { getCategoryIcon } from "@/lib/category-icons";
 import { type EventListQuery } from "@/lib/types/event";
 import { cn } from "@/lib/utils";
-import {
-  Calendar,
-  CalendarDays,
-  CalendarRange,
-  Clock,
-  Gift,
-  Globe,
-  Infinity as AnyTime,
-  Loader2,
-  Search,
-  Tag,
-  Ticket,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 // startDate is a plain YYYY-MM-DD string from the native <input type="date">.
@@ -55,36 +39,13 @@ const endOfDayIso = (dateKey: string) => {
   return new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
 };
 
-/* The app's filter pill: ink when on, an outline when off. */
-const pill = (active: boolean) =>
-  cn(
-    "flex h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] px-[18px] text-[15px] font-semibold whitespace-nowrap transition-colors",
-    active
-      ? "border-foreground bg-foreground text-background"
-      : "border-border bg-transparent text-foreground hover:border-foreground",
-  );
-
-const TIME_ICONS: Record<NonNullable<EventListQuery["filter"]>, LucideIcon> = {
-  upcoming: Clock,
-  "this-week": CalendarDays,
-  "this-month": CalendarRange,
-  all: AnyTime,
-};
-
-const PRICE_ICONS: Record<
-  NonNullable<EventListQuery["ticketType"]>,
-  LucideIcon
-> = {
-  all: Tag,
-  free: Gift,
-  paid: Ticket,
-};
-
 /* A fresh [] each render would read as "new events" to the map. */
 const NO_EVENTS: never[] = [];
 
 const RESULT_TITLES: Record<NonNullable<EventListQuery["filter"]>, string> = {
   upcoming: "coming up.",
+  tonight: "tonight.",
+  weekend: "this weekend.",
   "this-week": "this week.",
   "this-month": "this month.",
   all: "everything.",
@@ -92,16 +53,11 @@ const RESULT_TITLES: Record<NonNullable<EventListQuery["filter"]>, string> = {
 
 export default function EventsPage() {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] =
-    useState<NonNullable<EventListQuery["filter"]>>("upcoming");
-  const [ticketType, setTicketType] =
-    useState<NonNullable<EventListQuery["ticketType"]>>("all");
-  const [category, setCategory] = useState<string | null>(null);
-  const [country, setCountry] = useState<string | null>(null);
-  const [startDate, setStartDate] = useState<string | null>(null);
+  const [filters, setFilters] = useState<EventFilters>(NO_FILTERS);
+  const { category, when: filter, date: startDate, price: ticketType, city: country } = filters;
   const categoriesQuery = useCategories();
   const countriesQuery = useEventCountries();
-  /* "Near you" is always on the page, so the browser is asked as it opens. */
+  /* "Near you" shows as soon as it has events, so the browser is asked as the page opens. */
   const geolocation = useGeolocation({ requestOnMount: true });
   const latitude = geolocation.status === "granted" ? geolocation.latitude : null;
   const longitude = geolocation.status === "granted" ? geolocation.longitude : null;
@@ -121,7 +77,8 @@ export default function EventsPage() {
     () => ({
       search: searchTerm,
       filter,
-      ticketType,
+      /* A search covers every event; price is the one filter that would otherwise still apply. */
+      ticketType: searchTerm ? "all" : ticketType,
       category: category ?? undefined,
       country: country ?? undefined,
       from: startDate ? startOfDayIso(startDate) : undefined,
@@ -159,23 +116,56 @@ export default function EventsPage() {
   const filtered =
     filter !== "upcoming" ||
     ticketType !== "all" ||
-    Boolean(category || country || startDate || search);
+    Boolean(category || country || startDate);
   /* Any change to what's shown eases you back up to see it. */
-  const refine =
-    <T,>(set: (value: T) => void) =>
-    (value: T) => {
-      set(value);
-      scrollToTop();
-    };
-  const clearAll = () => {
+  const refine = (next: EventFilters) => {
+    setFilters(next);
     scrollToTop();
-    setSearch("");
-    setFilter("upcoming");
-    setTicketType("all");
-    setCategory(null);
-    setCountry(null);
-    setStartDate(null);
   };
+  const clearAll = () => {
+    setSearch("");
+    refine(NO_FILTERS);
+  };
+
+  /* Once you've filtered, your results come first and these follow them. */
+  const extras = searching ? null : (
+    <>
+      <NearYou origin={origin} events={nearQuery.data?.items ?? NO_EVENTS} />
+
+      {featuredQuery.isLoading || featured.length ? (
+        <section
+          aria-labelledby="featured"
+          className="flex flex-col gap-5 border-t border-border pt-6"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2
+              id="featured"
+              style={{ lineHeight: 0.95 }}
+              className="text-[clamp(32px,3.6vw,48px)] font-extrabold tracking-[-0.04em]"
+            >
+              featured.
+            </h2>
+            <span className="text-sm text-muted-foreground">
+              Promoted by organizers
+            </span>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-6 gap-y-9">
+            {featuredQuery.isLoading
+              ? Array.from({ length: 3 }, (_, index) => (
+                  <Skeleton
+                    key={index}
+                    className="aspect-[4/3.4] rounded-[28px]"
+                  />
+                ))
+              : /* Every one: each organizer paid to be seen here. */
+                featured.map((event) => (
+                  <PromotedCard key={event._id} event={event} />
+                ))}
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
 
   return (
     <main className="flex-1">
@@ -186,14 +176,13 @@ export default function EventsPage() {
           <DisplayHeading
             as="h1"
             lead="find your world in"
-            accent="lagos."
+            accent={`${(country ?? "lagos").toLowerCase()}.`}
             breakBeforeAccent
             className="text-[clamp(52px,8vw,112px)]"
           />
         )}
 
-        {/* Search and filters on the page, not in a dialog: on a wide screen there's room. */}
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-5">
           <label className="flex h-14 items-center gap-3 rounded-full border-[1.5px] border-border px-5 focus-within:border-foreground">
             <Search
               aria-hidden="true"
@@ -213,172 +202,26 @@ export default function EventsPage() {
             />
           </label>
 
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="When and price"
-          >
-            {TIME_FILTERS.map((option) => {
-              const Icon = TIME_ICONS[option.value];
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={filter === option.value}
-                  onClick={() => refine(setFilter)(option.value)}
-                  className={pill(filter === option.value)}
-                >
-                  <Icon aria-hidden="true" className="h-4 w-4" />
-                  {option.label}
-                </button>
-              );
-            })}
-            <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-border" />
-            {TICKET_TYPE_FILTERS.map((option) => {
-              const Icon = PRICE_ICONS[option.value];
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={ticketType === option.value}
-                  onClick={() => refine(setTicketType)(option.value)}
-                  className={pill(ticketType === option.value)}
-                >
-                  <Icon aria-hidden="true" className="h-4 w-4" />
-                  {option.label}
-                </button>
-              );
-            })}
-            <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-border" />
-            <label className={pill(Boolean(startDate))}>
-              <Calendar aria-hidden="true" className="h-4 w-4" />
-              <span className="sr-only">On a date</span>
-              <input
-                type="date"
-                value={startDate ?? ""}
-                onChange={(event) =>
-                  refine(setStartDate)(event.target.value || null)
-                }
-                className="cursor-pointer bg-transparent text-[15px] font-semibold outline-none [color-scheme:light] dark:[color-scheme:dark]"
-              />
-            </label>
-            {countriesQuery.data && countriesQuery.data.length > 1 ? (
-              <label className={pill(Boolean(country))}>
-                <Globe aria-hidden="true" className="h-4 w-4" />
-                <span className="sr-only">City</span>
-                <select
-                  value={country ?? ""}
-                  onChange={(event) =>
-                    refine(setCountry)(event.target.value || null)
-                  }
-                  className="cursor-pointer bg-transparent text-[15px] font-semibold outline-none"
-                >
-                  <option value="">Any city</option>
-                  {countriesQuery.data.map((item) => (
-                    <option key={item.country} value={item.country}>
-                      {item.country}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {filtered ? (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="flex h-11 cursor-pointer items-center gap-1.5 px-2 text-[15px] font-semibold text-muted-foreground hover:text-foreground"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-                Clear
-              </button>
-            ) : null}
-          </div>
-
-          {categories.length ? (
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label="Scenes"
-            >
-              {categories.map((item) => {
-                const colours = POSTER_TONES[toneFor(item._id)];
-                const dimmed = Boolean(category) && category !== item._id;
-                const Icon = getCategoryIcon(item.iconKey);
-                return (
-                  <button
-                    key={item._id}
-                    type="button"
-                    aria-pressed={category === item._id}
-                    onClick={() =>
-                      refine(setCategory)(
-                        category === item._id ? null : item._id,
-                      )
-                    }
-                    className={cn(
-                      "flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-opacity",
-                      /* Cream is the page colour: it needs an edge to be seen. */
-                      toneFor(item._id) === "cream" &&
-                        !dimmed &&
-                        "border-[1.5px] border-border",
-                    )}
-                    style={{
-                      backgroundColor: dimmed ? "var(--border)" : colours.bg,
-                      color: dimmed ? "var(--muted-foreground)" : colours.fg,
-                    }}
-                  >
-                    <Icon aria-hidden="true" className="h-4 w-4" />
-                    {item.name}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+          {/* A search looks through every event, so the filters step aside for it. */}
+          {searching ? null : (
+            <EventFilterSentence
+              filters={filters}
+              onChange={refine}
+              categories={categories}
+              cities={countriesQuery.data ?? []}
+              near={{
+                status: geolocation.status,
+                count: nearQuery.data?.items.length,
+                onLocate: geolocation.request,
+              }}
+              filtered={filtered}
+            />
+          )}
         </div>
 
         {searching ? null : <PromotedBanners />}
 
-        {searching ? null : (
-          <NearYou
-            status={geolocation.status}
-            origin={origin}
-            events={nearQuery.data?.items ?? NO_EVENTS}
-            loading={Boolean(origin) && nearQuery.isLoading}
-            onRetry={geolocation.request}
-          />
-        )}
-
-        {!searching && (featuredQuery.isLoading || featured.length) ? (
-          <section
-            aria-labelledby="featured"
-            className="flex flex-col gap-5 border-t border-border pt-6"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2
-                id="featured"
-                style={{ lineHeight: 0.95 }}
-                className="text-[clamp(32px,3.6vw,48px)] font-extrabold tracking-[-0.04em]"
-              >
-                featured.
-              </h2>
-              <span className="text-sm text-muted-foreground">
-                Promoted by organizers
-              </span>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-6 gap-y-9">
-              {featuredQuery.isLoading
-                ? Array.from({ length: 3 }, (_, index) => (
-                    <Skeleton
-                      key={index}
-                      className="aspect-[4/3.4] rounded-[28px]"
-                    />
-                  ))
-                : /* Every one: each organizer paid to be seen here. */
-                  featured.map((event) => (
-                    <PromotedCard key={event._id} event={event} />
-                  ))}
-            </div>
-          </section>
-        ) : null}
+        {filtered ? null : extras}
 
         <section
           aria-labelledby="results"
@@ -487,6 +330,8 @@ export default function EventsPage() {
             </div>
           )}
         </section>
+
+        {filtered ? extras : null}
       </div>
     </main>
   );

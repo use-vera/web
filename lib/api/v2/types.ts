@@ -41,6 +41,22 @@ export interface EventCardV2 {
   saved?: boolean;
 }
 
+/** An event on Discover's map: a card's basics, and where it is. */
+export interface MapPinV2 {
+  eventId: string;
+  dateId: string | null;
+  name: string;
+  imageUrl: string;
+  latitude: number;
+  longitude: number;
+  startsAt: string;
+  endsAt: string;
+  venueName: string | null;
+  isPaid: boolean;
+  priceFromKobo: number;
+  currency: string;
+}
+
 export interface CardPageV2<T> {
   items: T[];
   nextCursor: string | null;

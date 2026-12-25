@@ -1,12 +1,13 @@
 import { backendData } from "@/lib/api/backend";
 import { forwardBackendError, ok } from "@/lib/api/route-helpers";
-import { toDiscoverParams, toEventPage } from "@/lib/api/v2/discover";
-import type { CardPageV2, EventCardV2 } from "@/lib/api/v2/types";
+import { pinsToEventPage, toDiscoverParams, toEventPage, withinThisMonth } from "@/lib/api/v2/discover";
+import type { CardPageV2, EventCardV2, MapPinV2 } from "@/lib/api/v2/types";
 import { NextRequest } from "next/server";
 
 /**
  * The public events list. A search goes to v2's search (events only, no
- * paging); everything else is Discover.
+ * paging), events around a point to Discover's map, and everything else is
+ * Discover's list.
  */
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams;
@@ -25,11 +26,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    if (params.lat !== undefined) {
+      const { pins } = await backendData<{ pins: MapPinV2[] }>("get", "/discover/map", {
+        auth: "optional",
+        params,
+      });
+      return ok(pinsToEventPage(pins, params.limit));
+    }
+
     const page = await backendData<CardPageV2<EventCardV2>>("get", "/discover", {
       auth: "optional",
       params,
     });
-    return ok(toEventPage(page, { limit: params.limit, paidOnly }));
+    const shown = query.get("filter") === "this-month" ? withinThisMonth(page) : page;
+    return ok(toEventPage(shown, { limit: params.limit, paidOnly }));
   } catch (error) {
     return forwardBackendError(error);
   }
